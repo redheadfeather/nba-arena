@@ -1,215 +1,118 @@
-# NBA Arena / NBA 球场
+# NBA Arena
 
-NBA 球员数据与比赛信息查看器，提供生涯统计、实时比分和球员对比功能。
+一个面向中文球迷的 NBA 数据分析网站。新版通过 **ESPN 的结构化 JSON 接口** 获取数据，不启动浏览器、不解析 HTML、不运行抓取任务，也不需要 API Key。
 
-[English](#english) | [中文](#中文)
+界面采用深绿色侧栏、暖白数据面板与荧光绿强调色，结合球场线条、球队标志、球员照片、比分看板和统计图表。适配桌面、平板与手机。
 
-## Highlights
+## 功能
 
-- **Zero API Keys Required** — All NBA data is fetched directly from public sources (Basketball Reference, ESPN, Hupu) via web scraping; no registration or API keys needed
-- **Real-time Data** — Live scores and up-to-date standings pulled directly from ESPN
-- **Multi-source Fusion** — Combines BBR for deep historical stats, ESPN for live data, and Hupu for Chinese name translations
-- **Full-season History** — Browse any team's roster and stats going back to the 2010 season
-- **Current Roster Accuracy** — For the current season, cross-references BBR data with ESPN's live roster to filter out traded players
-- **Frontend Caching** — Team roster and stats pages are cached for 30 minutes to avoid repeated slow Playwright scrapes
+- **全场视野**：比赛日简报、焦点对决、比分速递、球员榜与联盟排名。
+- **比赛中心**：日期查询、直播/待开赛/已结束筛选、关注球队筛选；打开比赛查看分节比分、完整技术统计、球队对照和最后阶段的比赛事件。
+- **球员档案**：现役与退役球员的中英文搜索、生涯总计和场均、常规赛/季后赛切换、逐赛季曲线、荣誉和赛季明细。
+- **球队与排名**：东西部排名、表头排序、按赛季查看球队统计与阵容。
+- **数据风向标**：得分、篮板、助攻、抢断、盖帽与 PER 排行榜。
+- **球员对比**：搜索任意两位球员，比较生涯或所选赛季的常规赛场均数据；提供雷达图及逐项对比。
+- **我的主场**：在浏览器中保存关注球队与球员，查看关注球队的比赛，无需登录。
+- **CSV 导出**：球员赛季数据、球队阵容、联盟排名、排行榜、球员对比和比赛技术统计。
 
----
+## 启动
 
-## English
+需要 Python 3.10 或以上版本。Node.js 仅用于运行浏览器测试，不是网站的运行依赖。
 
-NBA player stats and game data viewer featuring career statistics, live scores, and player comparison.
+Windows PowerShell：
 
-### Quick Start
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m server.app
+```
 
-**Prerequisites:** Python 3.8+, Node.js (for Playwright)
+macOS / Linux：
 
 ```bash
-pip install -r requirements.txt
-playwright install firefox
-python server/app.py
-```
-Open http://localhost:5001 in your browser.
-
-### Features
-
-- **Live Scores**: Real-time NBA game scores from ESPN
-- **Game History**: Search historical game data by date
-- **Player Stats**: Search any NBA player for career statistics
-- **Player Comparison**: Compare two players side by side
-- **Career Totals**: Automatic calculation of career aggregates
-- **Team Standings**: Live conference standings from ESPN, sorted by win percentage
-- **Team Roster**: Per-game stats for every player on a team, filterable by season (2010–present)
-- **Team Stats**: Team total per-game averages (scoring, rebounding, etc.) by season
-- **Clickable Player Names**: Click any player name in game or roster view to jump directly to their stats page
-
-### Project Structure
-
-```
-nba-arena/
-├── server/                 # Flask backend
-│   ├── app.py             # Main server entry point
-│   └── scraper/           # Web scraping modules
-│       ├── player_stats.py # Player stats scraper (BBR + Hupu)
-│       ├── team_stats.py   # Team roster/stats scraper (BBR)
-│       └── hupu_parser.py   # Hupu game data parser
-├── web/                   # Frontend
-│   ├── index.html
-│   ├── css/styles.css
-│   └── js/app.js
-├── data/                  # Runtime data (cached stats)
-├── scripts/                # Scraping scripts
-│   ├── scrape_hupu.py
-│   └── nba_daily_scrape.py
-└── requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m server.app
 ```
 
-### Tech Stack
+打开 http://127.0.0.1:5001 。也兼容 `python server/app.py`。
 
-- **Backend**: Flask, Playwright (Firefox)
-- **Frontend**: Vanilla JavaScript, CSS3
-- **Data Sources**: Basketball Reference, ESPN, Hupu
+可选环境变量：`HOST`（默认 `127.0.0.1`）、`PORT`（默认 `5001`）、`NBA_CACHE_PATH`（SQLite 缓存路径）。内置 Flask 服务用于本地开发；部署时使用 WSGI 服务加载 `server.app:app`。
 
-### API Endpoints
+## 数据与统计口径
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Serve frontend |
-| `/api/live` | GET | Live scores |
-| `/api/games/<date>` | GET | Game data for date (YYYYMMDD) |
-| `/api/player/<name>` | GET | Player stats |
-| `/api/player/search?q=<query>` | GET | Search players |
-| `/api/player/async/<name>` | GET | Async player fetch |
-| `/api/player/job/<job_id>` | GET | Job status |
-| `/api/teams` | GET | List of all 30 NBA teams |
-| `/api/standings` | GET | Live conference standings |
-| `/api/team/<abbr>` | GET | Basic team info |
-| `/api/team/<abbr>/roster?year=<YYYY>` | GET | Team roster with per-game stats |
-| `/api/team/<abbr>/stats?year=<YYYY>` | GET | Team total per-game averages |
+- **比赛日期**统一采用美国东部比赛日，不随历史年份改变；开赛时间在界面中转换为北京时间，时区使用 `zoneinfo` 处理夏令时。
+- **赛季参数**使用赛季结束年份，例如 `2026` 表示 `2025–26` 赛季。
+- **生涯总计**直接使用数据源的总计字段，不用四舍五入后的场均数据反推，不重复累计交易赛季。
+- **赛季轨迹**每赛季优先使用汇总行；没有汇总行时按出场数合并分球队场均。赛季明细保留分球队记录。
+- **历史阵容**根据带有赛季校验的完整赛季出场记录筛选，并读取全部分页。当前赛季有实时阵容时按球员 ID 关联统计；历史页显示实际出场球员，不冒充任意历史时点的阵容快照。交易球员统计可能包含同赛季其他球队的表现，页面有相应说明。
+- **直播更新**在今日比赛仍进行或尚未开赛时启用；首页/比赛列表直播约每 30 秒刷新，待开赛约每 60 秒刷新。比赛分析弹窗打开期间每 10 秒同步进行中比赛的比分、节次与实际计时，待开赛每 30 秒同步；支持手动刷新与网络失败后重试。弹窗关闭、比赛结束或浏览器切到后台会停止弹窗轮询，返回前台时恢复。计时不会在本地自行倒数，以免忽略暂停；节末、中场、加时、计时缺失分别展示。
+- **榜单**遵循数据源的排名和出场资格要求。赛季初可能还没有完整榜单。
+- **缺失值**显示为 `—`，零仍显示为零；数据源不可用时显示错误，不注入演示比分。薪资、BBR 专有高级指标等没有可靠接口覆盖的字段不再作为完整数据承诺。
+- 这些公开 JSON 接口不是带 SLA 的商业数据服务，可能变更或暂不可用。数据适配器集中在 `server/provider.py`，便于以后更换供应商。
 
-### License
+## 缓存与运行结构
 
-MIT
+```text
+web/                  原生 JavaScript、CSS、HTML
+server/app.py         Flask 路由、验证、统一响应
+server/provider.py    ESPN JSON 数据适配器
+server/api_client.py  HTTP、SQLite 缓存、同键并发去重
+server/names.json     随项目提供的中文译名字典
+server/players.json   从真实 JSON 接口生成的现役/历史球员 ID 名录
+tests/                后端回归、浏览器测试、真实 API 响应样本
+data/api_cache.sqlite3  运行时生成，已忽略
+```
 
----
+比分缓存 30 秒，生涯/球队统计约 1 小时，球员与球队参考信息最长 24 小时。数据源故障时最多返回 7 天内的旧缓存，并在界面标注；每个响应携带来源、更新时间、缓存状态及缺失提示。没有后台爬虫或任务线程，前端无需轮询抓取任务。
 
-## 中文
+除名录维护脚本 `scripts/sync_player_index.py` 外，旧 `scripts/`、`server/scraper/`、`server/utils/` 为历史实现，保留以避免丢失原有工作。**新版入口不导入或调用这些文件**，旧 Playwright 抓取依赖不在运行时 requirements 中。旧 `data/player_cache/` 和比赛 JSON 不作为新版数据源。此次重构前的工作区副本还保存在本机 `.work/legacy/`，不提交。
 
-NBA 球员数据与比赛信息查看器，提供生涯统计、实时比分和球员对比功能。
+## 球员搜索与历史名录
 
-### 项目亮点
+搜索优先使用随项目提供的 `server/players.json`，包含从 ESPN 当前球员目录及 1981 年起可用赛季统计中合并出的历史球员 ID。退役球员不再依赖只返回当前球员的在线搜索；中文间隔号、连字符、空格及英文大小写统一匹配。名录未命中时才查询在线搜索，以发现新球员。
 
-- **无需 API Key** — 所有 NBA 数据直接从 Basketball Reference、ESPN、虎扑等公开来源爬取，无需注册、无需付费
-- **实时数据** — 实时比分和最新联盟排名直接从 ESPN 获取
-- **多源融合** — 聚合 BBR 历史统计、ESPN 实时数据、虎扑中文名字翻译
-- **完整赛季历史** — 可查看任意球队 2010 年至今的阵容和统计数据
-- **当前阵容准确性** — 当前赛季将 BBR 数据与 ESPN 实时阵容交叉对比，自动过滤已被交易的球员
-- **前端缓存** — 球队阵容和数据页面缓存 30 分钟，避免重复调用耗时的 Playwright 爬虫
+名录覆盖以 ESPN 实际提供的历史记录为准，早期年份可能不完整，不保证包含所有 NBA 历史球员。维护时可运行 `python -m scripts.sync_player_index` 从结构化 JSON 更新名录；此操作不会在启动或每次搜索时执行，也不解析网页。
 
-### 快速开始
+首页赛场速递的左右箭头先翻阅当天全部比赛：宽屏每组 3 场，窄屏逐场展示，只有到达当天首尾才切换日期；向前跨日时定位到前一天最后一组。底部显示当前范围和当天比赛总数。直接选择日期则从第一组开始，直播刷新保留当前组。日期切换只请求比赛接口，局部更新比赛信息；球员榜单、联盟排名和日期选择器保留，支持取消过期请求及区域内重试。
 
-**环境要求：** Python 3.8+、Node.js（用于 Playwright）
+## 验证
+
+在已激活虚拟环境的终端中：
 
 ```bash
-pip install -r requirements.txt
-playwright install firefox
-python server/app.py
-```
-在浏览器中打开 http://localhost:5001。
-
-### 功能
-
-- **实时比分**：来自 ESPN 的 NBA 实时比赛比分
-- **历史比赛**：按日期搜索历史比赛数据
-- **球员数据**：搜索任意 NBA 球员的生涯统计数据
-- **球员对比**：两名球员并排对比
-- **生涯总计**：自动计算生涯数据汇总
-- **球队排名**：来自 ESPN 的联盟排名表，按胜率从高到低排序
-- **球队阵容**：球员场均数据，支持按赛季查看（2010 年至今）
-- **球队数据**：球队场均得分/篮板/助攻等详细数据，按赛季查看
-- **球员名可点击**：在比赛页面或球队阵容页面点击球员名字，直接跳转到该球员的数据页面
-
-### 项目结构
-
-```
-nba-arena/
-├── server/                 # Flask 后端
-│   ├── app.py             # 服务器入口
-│   └── scraper/           # 网页爬虫模块
-│       ├── player_stats.py # 球员统计爬虫（BBR + Hupu）
-│       ├── team_stats.py   # 球队阵容/数据爬虫（BBR）
-│       └── hupu_parser.py   # 虎扑比赛数据解析器
-├── web/                   # 前端
-│   ├── index.html
-│   ├── css/styles.css
-│   └── js/app.js
-├── data/                  # 运行时数据（缓存）
-├── scripts/                # 爬虫脚本
-│   ├── scrape_hupu.py
-│   └── nba_daily_scrape.py
-└── requirements.txt
+python -m unittest discover -s tests -p "test_*.py" -v
+npm ci
+npx playwright install chromium
+npm run test:e2e
 ```
 
-### 技术栈
+浏览器测试自行启动 `127.0.0.1:5002` 的测试服务，使用 `tests/fixtures/` 中的真实 JSON 样本，覆盖主要页面、搜索竞态、下载、关注持久化、故障恢复、直播轮询与 390px 手机布局。真实数据源可用性需另外运行主服务验证；测试服务不用于演示或生产。
 
-- **后端**：Flask, Playwright (Firefox)
-- **前端**：原生 JavaScript, CSS3
-- **数据源**：Basketball Reference, ESPN, 虎扑
+可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定已有 Chromium，`PYTHON` 指定测试服务的 Python 解释器。
 
-### API 接口
+## API
 
-| 接口 | 方法 | 描述 |
-|----------|--------|-------------|
-| `/` | GET | 提供前端页面 |
-| `/api/live` | GET | 实时比分 |
-| `/api/games/<date>` | GET | 指定日期的比赛 (YYYYMMDD) |
-| `/api/player/<name>` | GET | 球员生涯数据 |
-| `/api/player/search?q=<query>` | GET | 搜索球员 |
-| `/api/player/async/<name>` | GET | 异步获取球员数据 |
-| `/api/player/job/<job_id>` | GET | 任务状态 |
-| `/api/teams` | GET | 全部 30 支 NBA 球队列表 |
-| `/api/standings` | GET | 联盟实时排名 |
-| `/api/team/<abbr>` | GET | 球队基本信息 |
-| `/api/team/<abbr>/roster?year=<YYYY>` | GET | 球队阵容及场均数据 |
-| `/api/team/<abbr>/stats?year=<YYYY>` | GET | 球队场均数据统计 |
+成功响应统一为 `{ "data": ..., "meta": { "source", "updated_at", "cached", "stale", "warnings", "date_convention" } }`；参数错误为 400，数据源不可用为 502。
 
-### 许可证
+| 路径 | 用途 |
+|---|---|
+| `/api/config` | 当前赛季、美国东部比赛日、功能列表 |
+| `/api/health` | 本地服务健康状态，不请求上游 |
+| `/api/games/YYYYMMDD` | 所选比赛日赛程与比分 |
+| `/api/live` | 今日赛程与比分 |
+| `/api/game/ID` | 分节比分、球员统计、球队统计、比赛事件 |
+| `/api/player/search?q=名字` | 中英文球员搜索 |
+| `/api/player/ID?type=regular` | 常规赛生涯，`type=playoffs` 为季后赛 |
+| `/api/teams` | 球队目录 |
+| `/api/standings?season=2026` | 东西部排名 |
+| `/api/team/ID?season=2026` | 历史赛季球队统计与阵容 |
+| `/api/leaders?season=2026&metric=pts` | 榜单；支持 pts/reb/ast/stl/blk/per |
 
-MIT
+ID 均使用 ESPN 的球员/球队/比赛 ID。旧按姓名取详情、抓取任务、任务状态、`roster`/`stats` 分离接口已由新前端和统一接口替代。
 
----
+## License
 
-## Vibe Coding 开发方式
-
-本项目完全通过 **Vibe Coding**（氛围编程）方式完成——由 AI 助手根据自然语言需求驱动代码编写，开发者只需描述想法和目标，AI 负责实现。
-
-### 使用的工具
-
-| 工具 | 版本 | 用途 |
-|------|------|------|
-| **Claude Code** | 2.1.76 | AI 编程 CLI 工具，驱动整个开发流程 |
-| **MiniMax-M2.7** | — | 运行于 Claude Code 上的大模型，负责代码生成与推理 |
-
-**配置亮点：**
-- `ANTHROPIC_MODEL: MiniMax-M2.7` — 使用 MiniMax 作为默认模型
-- `API_TIMEOUT_MS: 3000000` — 单次 API 调用超时 50 分钟，支持长时任务
-- `superpowers` 插件 — 提供系统性调试、代码审查等增强能力
-
-### 开发流程
-
-```
-需求提出 → AI 理解 → 代码实现 → 自动检查 → 修复迭代
-```
-
-1. **需求描述**：开发者用自然语言描述功能（如"加一个球队排名页面"）
-2. **AI 规划**：使用 Plan Mode 分析现有代码，设计实现方案
-3. **代码生成**：AI 直接编写 Flask 后端、前端 JS/CSS 代码
-4. **边做边测**：开发过程中用 curl 实时测试 API，验证功能正确性
-5. **迭代修复**：根据测试结果和用户反馈不断调整
-
-### 数据来源
-
-| 来源 | 用途 |
-|------|------|
-| **Basketball Reference** | 球员/球队历史统计（Playwright 爬取） |
-| **ESPN** | 实时比分、联盟排名、球队现役阵容 |
-| **虎扑** | 中文球员名字翻译 |
+MIT。球队标志、球员图片和比赛数据分别归其权利人所有。

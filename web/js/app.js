@@ -1,2216 +1,400 @@
-// ===== TEAM COLORS =====
-const TEAM_COLORS = {
-  'MIA': '#98002E', 'CHO': '#00788C', 'OKC': '#EF3B24', 'ORL': '#0077C0',
-  'DET': '#C8102E', 'WAS': '#002B5C', 'IND': '#FDBB30', 'NYK': '#F58426',
-  'CLE': '#860038', 'MIL': '#00471B', 'PHO': '#1D1160', 'MIN': '#0C2340',
-  'PHI': '#006BB6', 'DEN': '#0E2240', 'SAS': '#C4CED4', 'SAC': '#5A2D82',
-  'CHI': '#CE1141', 'BOS': '#007A33', 'GSW': '#1D428A', 'LAL': '#552583',
-  'DAL': '#00538C', 'HOU': '#CE1141', 'MEM': '#5D76A9', 'NOP': '#C8102E',
-  'UTA': '#002B5C', 'POR': '#E60A41', 'LAC': '#1D428A', 'ATL': '#E31837',
-  'BRK': '#000000', 'TOR': '#CE1141',
-};
-
-const TEAM_NAMES_CN = {
-  'MIA': '热火', 'CHO': '黄蜂', 'OKC': '雷霆', 'ORL': '魔术',
-  'DET': '活塞', 'WAS': '奇才', 'IND': '步行者', 'NYK': '尼克斯',
-  'CLE': '骑士', 'MIL': '雄鹿', 'PHO': '太阳', 'MIN': '森林狼',
-  'PHI': '76人', 'DEN': '掘金', 'SAS': '马刺', 'SAC': '国王',
-  'CHI': '公牛', 'BOS': '凯尔特人', 'GSW': '勇士', 'LAL': '湖人',
-  'DAL': '独行侠', 'HOU': '火箭', 'MEM': '灰熊', 'NOP': '鹈鹕',
-  'UTA': '爵士', 'POR': '开拓者', 'LAC': '快船', 'ATL': '老鹰',
-  'BRK': '篮网', 'TOR': '猛龙',
-};
-
-// ===== DATE HELPERS =====
-function formatDateCN(dateStr) {
-  if (!dateStr || dateStr.length !== 8) return dateStr;
-  return `${dateStr.slice(0,4)}年${dateStr.slice(4,6)}月${dateStr.slice(6)}日`;
+/** NBA Arena 2: structured API client, hash navigation and data-first views. */
+const $ = (s, root = document) => root.querySelector(s);
+const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f = (v, digits = 1) => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-US', {maximumFractionDigits:digits, minimumFractionDigits:digits});
+const integer = v => f(v, 0);
+const pct = v => v == null ? '—' : f(v) + '%';
+const icons = {grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z', ball:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M2 12h20 M12 2v20 M5 5c8 4 6 10 14 14 M19 5C11 9 13 15 5 19',person:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 22v-3a8 8 0 0 1 16 0v3',shield:'m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6z M8 12l3 3 5-6',chart:'M3 3v18h18 M7 16v-4 M12 16V7 M17 16V4',compare:'M3 7h18l-4-4 M21 17H3l4 4',star:'m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9z',arrow:'M5 12h14 M13 6l6 6-6 6',calendar:'M4 5h16v16H4z M8 2v6 M16 2v6 M4 11h16',search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M15 15l6 6',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',close:'m5 5 14 14 M19 5 5 19',refresh:'M20 7V2l-3 3a8 8 0 1 0 3 10 M20 7h-5',chevron:'m9 5 7 7-7 7'};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.ball}"/></svg>`;
+const image = (src, alt='', cls='') => /^https:\/\//.test(src || '') ? `<img src="${h(src)}" alt="${h(alt)}" class="${h(cls)}" loading="lazy" referrerpolicy="no-referrer">` : '';
+const court = `<svg class="hero-court" viewBox="0 0 320 330" fill="none" aria-hidden="true"><g stroke="#c4df9c" stroke-width="1"><rect x="20" y="15" width="280" height="300" rx="2"/><path d="M20 165h280 M20 120a140 140 0 0 1 280 0 M20 210a140 140 0 0 0 280 0"/><circle cx="160" cy="165" r="42"/><path d="M110 15v83h100V15 M110 315v-83h100v83"/><circle cx="160" cy="98" r="37"/><circle cx="160" cy="232" r="37"/><path d="M140 34h40 M140 296h40"/><circle cx="160" cy="44" r="9"/><circle cx="160" cy="286" r="9"/></g></svg>`;
+const labels = {overview:'全场视野',games:'比赛中心',players:'球员档案',player:'球员档案',teams:'球队与排名',team:'球队档案',leaders:'数据风向标',compare:'球员对比',saved:'我的主场'};
+const metrics = {pts:['得分','PPG'],reb:['篮板','RPG'],ast:['助攻','APG'],stl:['抢断','SPG'],blk:['盖帽','BPG'],per:['效率','PER']};
+const popular = [{id:'3975',name:'斯蒂芬·库里',name_en:'Stephen Curry',jersey:30},{id:'1966',name:'勒布朗·詹姆斯',name_en:'LeBron James',jersey:23},{id:'3945274',name:'卢卡·东契奇',name_en:'Luka Doncic',jersey:77},{id:'3112335',name:'尼古拉·约基奇',name_en:'Nikola Jokic',jersey:15}];
+const S = {config:null,season:2027,date:'',teams:[],route:'overview',id:'',games:[],conference:0,gameFilter:'all',metric:'pts',chart:'pts',playerType:'regular',compareIds:['3975','1966'],compare:[],compareMode:'career',favorites:[],exportRows:[],exportName:'nba-arena',data:null};
+try { const saved=JSON.parse(localStorage.getItem('arena:favorites') || '[]'); if(Array.isArray(saved)) S.favorites=saved.filter(x=>x && ['team','player'].includes(x.kind) && /^\d+$/.test(x.id)).slice(0,100); } catch {}
+let viewController, refreshTimer, toastTimer, dialogController, overviewDateController, dialogTimer;
+const searches = new Map();
+const dialogMarkup = new WeakMap();
+S.scorePage = 0;
+S.scoreDate = '';
+const scoreViewport = window.matchMedia('(max-width:680px)');
+let scorePageSize = scoreViewport.matches ? 1 : 3;
+function toast(message){ const el=$('#toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2600); }
+function notice(message){const el=$('#notice');el.textContent=message;el.hidden=!message;}
+async function api(path, signal){
+  const response=await fetch(path,{signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(50000)]) : AbortSignal.timeout(50000)});
+  const json=await response.json(); if(!response.ok) throw new Error(json.error || '数据暂不可用'); return json;
 }
-
-function formatDateForInput(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}${m}${d}`;
+function metadata(responses){
+  const metas=responses.filter(Boolean).map(r=>r.meta).filter(Boolean);
+  const warnings=[...new Set(metas.flatMap(m=>m.warnings || []))];notice(warnings.join(' '));
+  const latest=metas.map(m=>m.updated_at).filter(Boolean).sort()[0];
+  $('#connectionText').textContent=metas.some(m=>m.stale)?'已保存的赛场数据':'赛事数据已同步';
+  if(latest) $('#sourceNote').textContent=`数据来自 ESPN · 更新于 ${new Date(latest).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}（北京）· 比赛日按美国东部时间`;
 }
-
-function getTodayStr() { return formatDateForInput(new Date()); }
-function getYesterdayStr() {
-  const d = new Date(); d.setDate(d.getDate() - 1);
-  return formatDateForInput(d);
+const seasonName = year => `${year-1}–${String(year).slice(2)}`;
+const dateISO = date => `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}`;
+const dateLabel = date => new Date(dateISO(date)+'T12:00:00Z').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'UTC'});
+const beijingTime = date => date ? new Date(date).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}) : '时间待定';
+const periodLabel = period => Number(period)>4?`加时 ${Number(period)-4}`:Number(period)>0?`第 ${Number(period)} 节`:'比赛进行中';
+function gamePhase(game){
+  const name=game.status_name || '';
+  if(name==='STATUS_HALFTIME'||/halftime/i.test(game.status || ''))return '中场休息';
+  if(name==='STATUS_DELAYED')return '比赛延迟';
+  if(name==='STATUS_SUSPENDED')return '比赛暂停';
+  if(name==='STATUS_POSTPONED')return '比赛延期';
+  if(game.state==='post')return '已结束';
+  if(game.state==='pre')return '即将开赛';
+  const period=periodLabel(game.period),clock=String(game.clock || '');
+  if(name==='STATUS_END_PERIOD'||/^0+(?:\.0+)?$|^0+:0+(?:\.0+)?$/.test(clock))return `${period}结束 · 等待更新`;
+  return `${period} · ${clock || '计时暂不可用'}`;
 }
-
-// ===== QUICK DATE BUTTONS =====
-function buildQuickDates() {
-  const container = document.getElementById('quickDates');
-  const today = new Date();
-  const dates = [];
-
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    dates.push({
-      label: i === 0 ? '今天' : i === 1 ? '昨天' : `${d.getMonth()+1}/${d.getDate()}`,
-      value: formatDateForInput(d),
-    });
-  }
-
-  container.innerHTML = dates.map(d =>
-    `<button class="quick-btn" onclick="setDate('${d.value}')">${d.label}</button>`
-  ).join('');
+const badge = game => `<span class="pill ${game.state==='in'?'live':''}">${game.state==='in'?'LIVE · '+h(gamePhase(game)):game.state==='post'?'FINAL · 已结束':h(gamePhase(game))}</span>`;
+function intro(eyebrow,title,sub,actions=''){return `<div class="page-intro"><div><div class="eyebrow">${eyebrow}</div><h1>${h(title)}</h1><p class="subtitle">${h(sub)}</p></div><div class="intro-actions">${actions}</div></div>`;}
+const exportButton = () => `<button class="btn" data-action="export">${icon('download')}导出数据</button>`;
+const dateTools = () => `<div class="date-tools"><button class="date-arrow" data-action="date-prev" aria-label="前一天">‹</button><label class="date-picker">${icon('calendar')}<input type="date" data-input="date" aria-label="选择美国东部比赛日期" value="${dateISO(S.date)}"></label><button class="date-arrow" data-action="date-next" aria-label="后一天">›</button></div>`;
+const empty = (title,sub,action='') => `<div class="empty">${icon('ball')}<h2>${h(title)}</h2><p>${h(sub)}</p>${action}</div>`;
+const retry = error => empty('暂时没能连接赛场',error.message,`<button class="btn primary" data-action="refresh">${icon('refresh')}重新加载</button>`);
+const metricCards = items => `<div class="page-metrics">${items.map(([label,value,unit='',note=''])=>`<div class="metric-card"><span class="label">${h(label)}</span><strong>${h(value)}<small>${h(unit)}</small></strong><p>${h(note)}</p></div>`).join('')}</div>`;
+function scoreCard(g){return `<button class="score-card" data-action="game" data-id="${h(g.id)}" aria-label="查看${h(g.away?.name)}对${h(g.home?.name)}比赛详情"><div class="score-card-top">${badge(g)}<span>${h(beijingTime(g.date))}</span></div>${[g.away,g.home].filter(Boolean).map(t=>`<div class="score-team">${image(t.logo)}<span>${h(t.name)}</span><b class="${g.state==='post'&&!t.winner?'loser':''}">${g.state==='pre'?'—':integer(t.score)}</b></div>`).join('')}<div class="score-card-foot"><span>${h(g.venue || 'NBA')}</span><span>比赛分析 ↗</span></div></button>`;}
+function featureMatch(g){return `<div class="feature-match">${featureSide(g.away)}<div class="feature-score">${g.state==='pre'?'VS':`${integer(g.away?.score)}<span class="score-dash">:</span>${integer(g.home?.score)}`}<small>${g.state==='pre'?h(beijingTime(g.date)):g.state==='post'?'全场比分':h(gamePhase(g))}</small></div>${featureSide(g.home)}</div>`;}
+function featureSide(t){return `<div class="feature-team">${image(t?.logo)}<b>${h(t?.name || '待定')}</b><span>${h(t?.abbr)}</span></div>`;}
+const leaderRows = players => players.map((p,i)=>`<a href="#player/${h(p.id)}" class="leader-row"><span class="rank">${String(i+1).padStart(2,'0')}</span><span class="player-thumb">${image(p.image)}</span><div class="leader-identity"><div class="player-name">${h(p.name)}</div><div class="player-en">${h(p.name_en)} · ${h(S.teams.find(t=>t.id===p.team_id)?.abbr || '')}</div></div><div class="leader-value">${f(p.value)}<small>${metrics[S.metric][1]}</small></div></a>`).join('');
+function miniStandings(conf){return `<table class="mini-standings"><thead><tr><th>球队</th><th>胜 / 负</th><th>胜率</th></tr></thead><tbody>${(conf?.rows || []).slice(0,5).map((r,i)=>`<tr><td><div class="mini-team"><span>${i+1}</span>${image(r.team.logo)}<a href="#team/${h(r.team.id)}">${h(r.team.name)}</a></div></td><td>${integer(r.wins)}–${integer(r.losses)}</td><td class="positive">${pct(r.pct==null?null:r.pct*100)}</td></tr>`).join('')}</tbody></table>`;}
+function overviewBrief(games){return `${h(dateLabel(S.date))}，${games.length?`${games.length} 场对决。`:'等待下一次精彩。'}从比分到表现，发现比赛的另一面。`;}
+function overviewScores(games){
+  if(!games.length)return empty('这个比赛日暂无赛程','点击左右箭头或使用日期选择器查看其他比赛日。');
+  const pages=Math.ceil(games.length/scorePageSize);
+  S.scorePage=Math.max(0,Math.min(S.scorePage,pages-1));
+  const start=S.scorePage*scorePageSize,end=Math.min(start+scorePageSize,games.length);
+  return `<div class="score-strip">${games.slice(start,end).map(scoreCard).join('')}</div><div class="score-page-meta"><span>${start+1}–${end} / ${games.length} 场</span><span>${S.scorePage<pages-1?'右箭头查看当天更多比赛 →':'当天比赛已展示完 · 右箭头进入下一天 →'}</span></div>`;
 }
-
-function setDate(val) {
-  document.getElementById('dateInput').value = val;
-  searchDate();
-}
-
-// ===== CORE API CALL =====
-async function fetchGames(dateStr) {
-  setLoading(true, '正在连接服务器...');
-  try {
-    const res = await fetch(`/api/games/${dateStr}`);
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '请求失败');
-    return json;
-  } finally {
-    setLoading(false);
-  }
-}
-
-// ===== MAIN RENDER =====
-async function searchDate() {
-  const input = document.getElementById('dateInput').value.trim();
-  if (!input || input.length !== 8) {
-    alert('请输入8位日期，格式：YYYYMMDD');
-    return;
-  }
-
-  const statusBar = document.getElementById('statusBar');
-  const errorBox = document.getElementById('errorBox');
-  const content = document.getElementById('content');
-  const searchBtn = document.getElementById('searchBtn');
-
-  statusBar.style.display = 'flex';
-  errorBox.innerHTML = '';
-  content.innerHTML = '';
-  searchBtn.disabled = true;
-
-  setStatus('loading', `正在加载 ${formatDateCN(input)} 的数据...`, '');
-  setLoading(true, '正在获取比赛数据...');
-
-  try {
-    const result = await fetchGames(input);
-    const games = result.data;
-
-    if (!games || games.length === 0) {
-      content.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🏀</div>
-          <div class="empty-title">暂无比赛</div>
-          <p>${formatDateCN(input)} 没有NBA比赛</p>
-        </div>`;
-      setStatus('error', `0 场比赛`, '');
-      return;
-    }
-
-    const dateLabel = formatDateCN(input);
-    const cacheNote = result.cached ? '' : ' (新爬取)';
-
-    content.innerHTML = `<div class="games-grid" id="gamesGrid"></div>`;
-    const grid = document.getElementById('gamesGrid');
-
-    let gameCount = 0;
-    for (const game of games) {
-      if (!game.players || game.players.length === 0) continue;
-      gameCount++;
-      const card = buildGameCard(game, gameCount);
-      grid.insertAdjacentHTML('beforeend', card);
-    }
-
-    setStatus('active', dateLabel, `${gameCount} 场比赛${cacheNote}`);
-    document.getElementById('gameCount').textContent = cacheNote ? '🆕 新数据' : '📦 缓存数据';
-
-  } catch (err) {
-    errorBox.innerHTML = `<div class="error-box"><strong>加载失败</strong>${err.message}</div>`;
-    setStatus('error', '加载失败', err.message);
-  } finally {
-    searchBtn.disabled = false;
-    setLoading(false);
+function syncOverviewScoreControls(){
+  if(S.route!=='overview')return;
+  const scores=$('#overviewScores');if(!scores)return;
+  const busy=scores.getAttribute('aria-busy')==='true';
+  const pages=S.scoreDate===S.date?Math.max(1,Math.ceil(S.games.length/scorePageSize)):1;
+  const previous=$('[data-action="date-prev"]'),next=$('[data-action="date-next"]');
+  for(const [button,label] of [[previous,S.scoreDate===S.date&&S.scorePage>0?'上一组比赛':'前一天'],[next,S.scoreDate===S.date&&S.scorePage<pages-1?'下一组比赛':'后一天']]){
+    if(button){button.disabled=busy;button.setAttribute('aria-label',label);button.title=label;}
   }
 }
-
-// ===== GAME CARD =====
-function buildGameCard(game, idx) {
-  const title = game.title || '';
-  // Parse "Phoenix Suns at Milwaukee Bucks Box Score, March 10, 2026"
-  let awayTeam = '', homeTeam = '', awayAbbr = '', homeAbbr = '';
-  const parts = title.split(' at ');
-  if (parts.length === 2) {
-    awayTeam = parts[0].trim();
-    const homePart = parts[1].split(' Box Score')[0].trim();
-    homeTeam = homePart;
-  } else {
-    awayTeam = '客队'; homeTeam = '主队';
-  }
-
-  // Group players by team
-  const teams = {};
-  for (const p of game.players) {
-    const abbr = p.team_abbr;
-    if (!teams[abbr]) teams[abbr] = [];
-    teams[abbr].push(p);
-  }
-
-  const abbrs = Object.keys(teams);
-  if (abbrs.length < 2) {
-    awayAbbr = abbrs[0] || 'UNK'; homeAbbr = abbrs[0] || 'UNK';
-    awayTeam = TEAM_NAMES_CN[awayAbbr] || awayTeam;
-    homeTeam = TEAM_NAMES_CN[homeAbbr] || homeTeam;
-  } else {
-    awayAbbr = abbrs[0]; homeAbbr = abbrs[1];
-    awayTeam = TEAM_NAMES_CN[awayAbbr] || awayTeam;
-    homeTeam = TEAM_NAMES_CN[homeAbbr] || homeTeam;
-  }
-
-  // Get scores from player totals (used when API scores not available)
-  const getTeamPts = (abbr) => {
-    const pts = teams[abbr]
-      ?.filter(p => p.played)
-      .reduce((s, p) => s + (parseInt(p.pts) || 0), 0);
-    return pts || 0;
-  };
-
-  // Get scores - use API scores if available (ESPN data), otherwise sum player points (BBR data)
-  // Use unary plus for more robust number conversion
-  const awayPts = game.away_score ? +game.away_score : getTeamPts(awayAbbr);
-  const homePts = game.home_score ? +game.home_score : getTeamPts(homeAbbr);
-  const awayWin = awayPts > homePts;
-
-  // Use team names from API if available
-  if (game.teams && game.teams.length >= 2) {
-    awayTeam = game.teams[0].name || awayTeam;
-    homeTeam = game.teams[1].name || homeTeam;
-    awayAbbr = game.teams[0].abbr || awayAbbr;
-    homeAbbr = game.teams[1].abbr || homeAbbr;
-  }
-
-  // Initial vs expanded state
-  const delay = idx * 0.08;
-
-  return `
-  <div class="game-card" id="card-${idx}" style="animation-delay: ${delay}s" onclick="toggleCard(${idx})">
-    <div class="game-header">
-      <div class="team-block away">
-        <div class="team-icon" style="border-color: ${TEAM_COLORS[awayAbbr] || 'var(--border)'}">
-          ${awayAbbr}
-        </div>
-        <div>
-          <div class="team-name">${awayTeam}</div>
-          <div class="team-name-en">${awayAbbr}</div>
-        </div>
-      </div>
-
-      <div class="score-block">
-        <span class="score ${awayWin ? 'winner' : 'loser'}">${awayPts}</span>
-        <span class="score-divider">—</span>
-        <span class="score ${!awayWin ? 'winner' : 'loser'}">${homePts}</span>
-      </div>
-
-      <div class="team-block home">
-        <div class="team-icon" style="border-color: ${TEAM_COLORS[homeAbbr] || 'var(--border)'}">
-          ${homeAbbr}
-        </div>
-        <div>
-          <div class="team-name">${homeTeam}</div>
-          <div class="team-name-en">${homeAbbr}</div>
-        </div>
-      </div>
-
-      <div class="expand-icon" id="expandIcon-${idx}">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </div>
-    </div>
-
-    <div class="players-section" id="players-${idx}">
-      ${buildTeamSection(awayAbbr, teams[awayAbbr] || [])}
-      ${buildTeamSection(homeAbbr, teams[homeAbbr] || [])}
-    </div>
-  </div>`;
+function stepOverviewScores(direction){
+  const scores=$('#overviewScores');
+  if(S.route!=='overview'||!scores){shiftDate(direction);return;}
+  if(scores.getAttribute('aria-busy')==='true')return;
+  const page=S.scorePage+direction,pages=Math.ceil(S.games.length/scorePageSize);
+  if(S.scoreDate===S.date&&page>=0&&page<pages){
+    S.scorePage=page;scores.innerHTML=overviewScores(S.games);syncOverviewScoreControls();
+  }else shiftDate(direction,direction<0?'last':'first');
 }
-
-function buildTeamSection(abbr, players) {
-  const cnName = TEAM_NAMES_CN[abbr] || abbr;
-  // Sort: played first, then DNP
-  const sorted = [...players].sort((a, b) => {
-    if (a.played && !b.played) return -1;
-    if (!a.played && b.played) return 1;
-    return 0;
-  });
-
-  const rows = sorted.map(p => buildPlayerRow(p)).join('');
-
-  return `
-  <div class="team-section">
-    <div class="team-section-header">
-      <div class="team-section-name">${cnName} (${abbr})</div>
-      <div class="team-section-line"></div>
-    </div>
-    <table class="stats-table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>球员</th>
-          <th>时间</th>
-          <th>得分</th>
-          <th>篮板</th>
-          <th>助攻</th>
-          <th>投篮</th>
-          <th>三分</th>
-          <th>罚球</th>
-          <th>正负</th>
-          <th>状态</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  </div>`;
-}
-
-function buildPlayerRow(p) {
-  // If played is explicitly false, or mp contains 'did not'/'dnp', mark as DNP
-  // If played is undefined but mp exists and is valid time format, they played
-  const hasValidTime = p.mp && !/did not|dnp/i.test(p.mp) && p.mp.includes(':');
-  const isDNP = p.played === false || (p.mp && /did not|dnp/i.test(p.mp)) || (!p.played && !hasValidTime);
-  const rowClass = isDNP ? 'dnp-row' : '';
-  const cnName = p.name_cn || p.name_en;
-
-  const mp = isDNP ? (p.mp || '-') : (p.mp || '-');
-  const pts = isDNP ? '-' : (p.pts || '-');
-  const reb = isDNP ? '-' : (p.reb || '-');
-  const ast = isDNP ? '-' : (p.ast || '-');
-  const fg  = isDNP ? '-' : (p.fg || '-');
-  const t3  = isDNP ? '-' : (p['3pt'] || '-');
-  const ft  = isDNP ? '-' : (p.ft || '-');
-  const pm  = isDNP ? '-' : formatPM(p.plus_minus);
-
-  const pmClass = isDNP ? '' : getPMClass(p.plus_minus);
-  const statusLabel = isDNP ? '未出场' : '出场';
-  const statusStyle = isDNP ? '' : 'color: var(--plus)';
-
-  return `
-  <tr class="${rowClass}">
-    <td></td>
-    <td>
-      <span class="player-name clickable" onclick="goToPlayer('${p.name_en.replace(/'/g, "\\'")}')">${cnName}</span>
-      <span class="player-name-cn clickable" onclick="goToPlayer('${p.name_en.replace(/'/g, "\\'")}')">${p.name_en}</span>
-    </td>
-    <td class="mp-cell">${mp}</td>
-    <td class="stat-cell">${pts}</td>
-    <td class="stat-cell">${reb}</td>
-    <td class="stat-cell">${ast}</td>
-    <td class="stat-cell">${fg}</td>
-    <td class="stat-cell">${t3}</td>
-    <td class="stat-cell">${ft}</td>
-    <td class="${pmClass}">${pm}</td>
-    <td style="font-size:11px;${statusStyle}">${statusLabel}</td>
-  </tr>`;
-}
-
-function formatPM(v) {
-  if (!v || v === '-') return '-';
-  const n = parseFloat(v);
-  if (isNaN(n)) return '-';
-  return (n > 0 ? '+' : '') + n;
-}
-
-function getPMClass(v) {
-  if (!v) return 'pm-zero';
-  const n = parseFloat(v);
-  if (isNaN(n)) return 'pm-zero';
-  return n > 0 ? 'pm-plus' : n < 0 ? 'pm-minus' : 'pm-zero';
-}
-
-// ===== TOGGLE CARD =====
-function toggleCard(idx) {
-  const card = document.getElementById(`card-${idx}`);
-  card.classList.toggle('expanded');
-}
-
-// ===== UI HELPERS =====
-function setStatus(type, text, sub) {
-  const dot = document.getElementById('statusDot');
-  dot.className = `status-dot ${type}`;
-  document.getElementById('statusText').textContent = text;
-}
-
-function setLoading(visible, status) {
-  const overlay = document.getElementById('loadingOverlay');
-  overlay.classList.toggle('visible', visible);
-  if (status) document.getElementById('loaderStatus').textContent = status;
-}
-
-// ===== PLAYER COMPARISON =====
-let compareMode = false;
-let playerAData = null;
-let playerBData = null;
-
-function enterCompareMode() {
-  const btn = document.getElementById('compareBtn');
-  if (!compareMode) {
-    // Enter compare mode
-    compareMode = true;
-    btn.classList.add('active');
-    btn.textContent = '取消对比';
-
-    // playerBData = null; // Keep playerBData if exists
-
-    // Show comparison selector - handles both cases
-    showCompareSelector();
-  } else {
-    exitCompareMode();
-  }
-}
-
-function exitCompareMode() {
-  compareMode = false;
-  // Don't clear playerAData - return to single player view
-  playerBData = null;
-  pendingCompareA = null;
-  pendingCompareB = null;
-
-  const btn = document.getElementById('compareBtn');
-  btn.classList.remove('active');
-  btn.textContent = '对比';
-
-  // Hide compare view, show normal player view
-  document.querySelector('.compare-view')?.classList.remove('active');
-  document.querySelector('.player-profile')?.classList.add('active');
-}
-
-// Show comparison selector - unified view for selecting both players
-function showCompareSelector() {
-  const content = document.getElementById('playerContent');
-
-  // Determine which slot to fill next
-  const nextSlot = !pendingCompareA ? 'A' : (!pendingCompareB ? 'B' : null);
-  const bothSelected = pendingCompareA && pendingCompareB;
-
-  const slotAContent = pendingCompareA ? `
-    <div class="player-avatar-lg">${getInitials(pendingCompareA)}</div>
-    <div class="player-name-lg">${pendingCompareA}</div>
-    <div class="player-name-cn-lg">${getCnName(pendingCompareA) || ''}</div>
-    <div class="player-slot-change" onclick="changeCompareSlot('A')">更换</div>
-  ` : `
-    <div class="player-slot-plus">+</div>
-    <div class="player-slot-hint">选择球员A</div>
-  `;
-
-  const slotBContent = pendingCompareB ? `
-    <div class="player-avatar-lg">${getInitials(pendingCompareB)}</div>
-    <div class="player-name-lg">${pendingCompareB}</div>
-    <div class="player-name-cn-lg">${getCnName(pendingCompareB) || ''}</div>
-    <div class="player-slot-change" onclick="changeCompareSlot('B')">更换</div>
-  ` : `
-    <div class="player-slot-plus">+</div>
-    <div class="player-slot-hint">选择球员B</div>
-  `;
-
-  const html = `
-    <div class="compare-view active">
-      <div class="compare-header">
-        <div class="compare-title">球员数据对比</div>
-        <button class="compare-close" onclick="exitCompareMode()">关闭</button>
-      </div>
-
-      <div class="compare-selected-players">
-        <div class="compare-player-slot ${pendingCompareA ? 'selected' : 'empty'}" id="slotA">
-          ${slotAContent}
-        </div>
-        <div class="compare-vs">VS</div>
-        <div class="compare-player-slot ${pendingCompareB ? 'selected' : 'empty'}" id="slotB">
-          ${slotBContent}
-        </div>
-      </div>
-
-      ${!bothSelected ? `
-      <div class="compare-selector" style="margin-top:24px;">
-        <div class="compare-selector-label" id="selectorLabel">${nextSlot === 'A' ? '选择球员A' : '选择球员B'}</div>
-        <div style="position:relative;">
-          <input type="text" class="player-search-input" id="compareInput"
-                 placeholder="输入球员名字，例如 LeBron James 或 詹姆斯"
-                 autocomplete="off" spellcheck="false"/>
-          <div class="autocomplete-dropdown" id="autocompleteDropdownCompare"></div>
-        </div>
-        <button class="search-btn" onclick="addComparePlayer()" style="margin-top:12px;">添加</button>
-      </div>
-      ` : `
-      <div class="compare-selector" style="margin-top:24px;">
-        <div style="text-align:center;color:var(--text-dim);margin-bottom:12px;">
-          已选择 ${pendingCompareA} VS ${pendingCompareB}
-        </div>
-        <button class="search-btn" onclick="fetchCompareData()" style="margin-top:12px;width:100%;">开始对比</button>
-      </div>
-      `}
-    </div>
-  `;
-
-  content.innerHTML = html;
-
-  if (!bothSelected) {
-    activeCompareSlot = nextSlot;
-    updateSelectorLabel();
-
-    // Add input listeners
-    const compareInput = document.getElementById('compareInput');
-    const dropdown = document.getElementById('autocompleteDropdownCompare');
-
-    compareInput.addEventListener('input', (e) => {
-      const query = e.target.value.trim();
-      if (query.length < 2) {
-        dropdown.classList.remove('show');
-        return;
-      }
-      clearTimeout(compareSearchTimeout);
-      compareSearchTimeout = setTimeout(async () => {
-        try {
-          const res = await fetch(`/api/player/search?q=${encodeURIComponent(query)}`);
-          const json = await res.json();
-          showCompareAutocompleteFromSelector(json.results || []);
-        } catch (err) {
-          dropdown.classList.remove('show');
-        }
-      }, 200);
-    });
-
-    compareInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        dropdown.classList.remove('show');
-        addComparePlayer();
-      }
-    });
-
-    compareInput.addEventListener('blur', () => {
-      setTimeout(() => dropdown.classList.remove('show'), 200);
-    });
-
-    compareInput.focus();
-  }
-}
-
-function changeCompareSlot(slot) {
-  activeCompareSlot = slot;
-  updateSelectorLabel();
-  const input = document.getElementById('compareInput');
-  if (input) {
-    input.value = '';
-    input.focus();
-  }
-}
-
-function addComparePlayer() {
-  const input = document.getElementById('compareInput');
-  const query = input?.value.trim();
-  if (!query) return;
-
-  if (activeCompareSlot === 'A') {
-    pendingCompareA = query;
-  } else {
-    pendingCompareB = query;
-  }
-
-  // Switch to other slot
-  activeCompareSlot = activeCompareSlot === 'A' ? 'B' : 'A';
-  showCompareSelector();
-}
-
-let activeCompareSlot = 'A';
-let compareSearchTimeout = null;
-
-function focusCompareInput(slot) {
-  activeCompareSlot = slot;
-  updateSelectorLabel();
-  document.getElementById('compareInput')?.focus();
-}
-
-function updateSelectorLabel() {
-  const label = document.getElementById('selectorLabel');
-  if (label) {
-    label.textContent = activeCompareSlot === 'A' ? '选择球员A' : '选择球员B';
-  }
-}
-
-function showCompareAutocompleteFromSelector(results) {
-  const dropdown = document.getElementById('autocompleteDropdownCompare');
-  if (!dropdown) return;
-
-  if (results.length === 0) {
-    dropdown.classList.remove('show');
-    return;
-  }
-
-  dropdown.innerHTML = results.slice(0, 8).map(r => {
-    const cnName = getCnName(r.en) || '';
-    return `<div class="autocomplete-item" onclick="selectCompareFromSelector('${r.en.replace(/'/g, "\\'")}')">
-      <span class="autocomplete-en">${r.en}</span>
-      ${cnName ? `<span class="autocomplete-cn">${cnName}</span>` : ''}
-    </div>`;
-  }).join('');
-
-  dropdown.classList.add('show');
-}
-
-// Store pending player names before fetching data
-let pendingCompareA = null;
-let pendingCompareB = null;
-
-function selectCompareFromSelector(playerName) {
-  const input = document.getElementById('compareInput');
-  const dropdown = document.getElementById('autocompleteDropdownCompare');
-
-  if (input) input.value = playerName;
-  if (dropdown) dropdown.classList.remove('show');
-
-  addComparePlayer();
-}
-
-async function fetchCompareData() {
-  // Both players must be selected
-  if (!pendingCompareA || !pendingCompareB) {
-    return;
-  }
-
-  const content = document.getElementById('playerContent');
-
-  // Show loading state
-  content.innerHTML = `<div class="player-loading">
-    <div style="margin-bottom:8px;font-size:16px;">正在加载 ${pendingCompareA} 和 ${pendingCompareB} 的数据...</div>
-    <div style="font-size:12px;color:var(--text-dim);" id="compareLoadStatus">准备中...</div>
-  </div>`;
-
-  // Start status bar polling
-  startStatusPolling();
-
-  // Fetch both players in parallel
-  const [resA, resB] = await Promise.all([
-    fetch(`/api/player/async/${encodeURIComponent(pendingCompareA)}`),
-    fetch(`/api/player/async/${encodeURIComponent(pendingCompareB)}`)
-  ]);
-
-  const [jsonA, jsonB] = await Promise.all([resA.json(), resB.json()]);
-
-  const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-
-  let jobACompleted = false;
-  let jobBCompleted = false;
-
-  // Poll for player A
-  if (jsonA.status === 'cached' && jsonA.data) {
-    // Validate cached data
-    const metaA = jsonA.data.meta || {};
-    if (isUrlPattern(metaA.name_en)) {
-      stopStatusPolling();
-      content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-        <div style="margin-top:12px;text-align:center;">
-          <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-        </div>`;
-      return;
-    }
-    playerAData = jsonA.data;
-    jobACompleted = true;
-  } else if (jsonA.job_id) {
-    updateCompareLoadStatus(`正在加载 ${pendingCompareA}...`);
-    playerAData = await pollForJobResultWithProgress(jsonA.job_id, pendingCompareA, () => jobACompleted);
-    jobACompleted = true;
-  }
-
-  // Poll for player B
-  if (jsonB.status === 'cached' && jsonB.data) {
-    // Validate cached data
-    const metaB = jsonB.data.meta || {};
-    if (isUrlPattern(metaB.name_en)) {
-      stopStatusPolling();
-      content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-        <div style="margin-top:12px;text-align:center;">
-          <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-        </div>`;
-      return;
-    }
-    playerBData = jsonB.data;
-    jobBCompleted = true;
-  } else if (jsonB.job_id) {
-    updateCompareLoadStatus(`正在加载 ${pendingCompareB}...`);
-    playerBData = await pollForJobResultWithProgress(jsonB.job_id, pendingCompareB, () => jobBCompleted);
-    jobBCompleted = true;
-  }
-
-  stopStatusPolling();
-
-  // Show compare view
-  if (playerAData && playerBData) {
-    pendingCompareA = null;
-    pendingCompareB = null;
-    showCompareView();
-  } else {
-    content.innerHTML = `<div class="error-box"><strong>加载失败</strong>请重试</div>`;
-  }
-}
-
-async function pollForJobResult(jobId) {
-  while (true) {
-    try {
-      const res = await fetch(`/api/player/job/${jobId}`);
-      const job = await res.json();
-
-      if (job.status === 'completed' && job.data) {
-        return job.data;
-      } else if (job.status === 'failed') {
-        return null;
-      }
-
-      await new Promise(r => setTimeout(r, 1000));
-    } catch (err) {
-      return null;
-    }
-  }
-}
-
-function updateCompareLoadStatus(message) {
-  const el = document.getElementById('compareLoadStatus');
-  if (el) el.textContent = message;
-}
-
-async function pollForJobResultWithProgress(jobId, playerName, isCompleted) {
-  while (true) {
-    try {
-      const res = await fetch(`/api/player/job/${jobId}`);
-      const job = await res.json();
-
-      if (job.status === 'completed' && job.data) {
-        // Validate data before returning
-        const meta = job.data.meta || {};
-        const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-        if (isUrlPattern(meta.name_en)) {
-          return null; // Data corrupted
-        }
-        return job.data;
-      } else if (job.status === 'failed') {
-        return null;
-      } else if (job.status === 'completed' && !job.data) {
-        // Job completed but no data - scrape likely failed silently
-        return null;
-      }
-
-      // Update status with progress info
-      if (job.status === 'scraping') {
-        const stageMsg = job.stage_message || '抓取中';
-        const est = job.estimated_remaining ? ` | 约${job.estimated_remaining}秒` : '';
-        updateCompareLoadStatus(`${playerName}: ${stageMsg}${est}`);
-      }
-
-      await new Promise(r => setTimeout(r, 1500));
-    } catch (err) {
-      return null;
-    }
-  }
-}
-
-// When user clicks confirm button after both players are selected
-function confirmCompareSelection() {
-  // First set the current input value
-  const input = document.getElementById('compareInput');
-  const query = input?.value.trim();
-  if (query) {
-    if (activeCompareSlot === 'A') {
-      pendingCompareA = query;
-    } else {
-      pendingCompareB = query;
-    }
-  }
-
-  // Then fetch data for both
-  fetchCompareData();
-}
-
-let compareSearchTimeoutA = null;
-let compareSearchTimeoutB = null;
-
-function showCompareAutocomplete(slot, results) {
-  const dropdownId = slot === 'A' ? 'autocompleteDropdownA' : 'autocompleteDropdownB';
-  const inputId = slot === 'A' ? 'compareInputA' : 'compareInputB';
-  const dropdown = document.getElementById(dropdownId);
-  const input = document.getElementById(inputId);
-
-  if (!dropdown || !input) return;
-
-  if (results.length === 0) {
-    dropdown.classList.remove('show');
-    return;
-  }
-
-  dropdown.innerHTML = results.slice(0, 8).map(r => {
-    const cnName = getCnName(r.en) || '';
-    return `<div class="autocomplete-item" onclick="selectComparePlayer('${slot}', '${r.en.replace(/'/g, "\\'")}')">
-      <span class="autocomplete-en">${r.en}</span>
-      ${cnName ? `<span class="autocomplete-cn">${cnName}</span>` : ''}
-    </div>`;
-  }).join('');
-
-  dropdown.classList.add('show');
-}
-
-function selectComparePlayer(slot, playerName) {
-  const inputId = slot === 'A' ? 'compareInputA' : 'compareInputB';
-  const input = document.getElementById(inputId);
-  const dropdownId = slot === 'A' ? 'autocompleteDropdownA' : 'autocompleteDropdownB';
-  const dropdown = document.getElementById(dropdownId);
-
-  if (input) input.value = playerName;
-  if (dropdown) dropdown.classList.remove('show');
-
-  startCompareSearch(slot);
-}
-
-async function startCompareSearch(slot) {
-  const inputId = slot === 'A' ? 'compareInputA' : 'compareInputB';
-  const input = document.getElementById(inputId);
-  if (!input) return;
-
-  const query = input.value.trim();
-  if (!query) return;
-
-  const content = document.getElementById('playerContent');
-
-  // Show loading state with player name
-  content.innerHTML = `<div class="player-loading">
-    <div style="margin-bottom:8px;font-size:16px;">正在加载 ${query}...</div>
-    <div style="font-size:12px;color:var(--text-dim);">数据加载中，请稍候</div>
-  </div>`;
-
-  try {
-    // Use async API for comparison searches too
-    const asyncUrl = `/api/player/async/${encodeURIComponent(query)}`;
-    const asyncRes = await fetch(asyncUrl);
-    const asyncJson = await asyncRes.json();
-
-    if (!asyncRes.ok) {
-      content.innerHTML = `<div class="error-box"><strong>未找到球员</strong>${asyncJson.error || ''}</div>`;
-      return;
-    }
-
-    // If cached, data is returned directly
-    if (asyncJson.status === 'cached' && asyncJson.data) {
-      if (slot === 'A') {
-        playerAData = asyncJson.data;
-        showPlayerAPreview();
-      } else {
-        playerBData = asyncJson.data;
-        showCompareView();
-      }
-      return;
-    }
-
-    // Otherwise, poll for job completion
-    if (asyncJson.job_id) {
-      await pollCompareJobStatus(asyncJson.job_id, query, slot);
-    }
-  } catch (err) {
-    content.innerHTML = `<div class="error-box"><strong>加载失败</strong>${err.message}</div>`;
-  }
-}
-
-function showPlayerAPreview() {
-  const content = document.getElementById('playerContent');
-  const meta = playerAData.meta || {};
-
-  // Validate - if name looks like a URL, data is corrupted
-  const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-  if (isUrlPattern(meta.name_en)) {
-    content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-      <div style="margin-top:12px;text-align:center;">
-        <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-      </div>`;
-    return;
-  }
-
-  const ct = playerAData.career_totals || {};
-
-  content.innerHTML = `
-    <div class="compare-view active">
-      <div class="compare-header">
-        <div class="compare-title">球员数据对比</div>
-        <button class="compare-close" onclick="exitCompareMode()">关闭</button>
-      </div>
-
-      <div class="compare-selected-players">
-        <div class="compare-player-slot selected">
-          <div class="player-avatar-lg">${getInitials(meta.name_en || '')}</div>
-          <div class="player-name-lg">${meta.name_en || 'N/A'}</div>
-          <div class="player-name-cn-lg">${getCnName(meta.name_en || '')}</div>
-          <div class="player-quick-stats">
-            ${ct.games ? `<span>${ct.games}场</span>` : ''}
-            ${ct.ppg ? `<span>${ct.ppg}分</span>` : ''}
-            ${ct.rpg ? `<span>${ct.rpg}板</span>` : ''}
-            ${ct.apg ? `<span>${ct.apg}助</span>` : ''}
-          </div>
-        </div>
-        <div class="compare-vs">VS</div>
-        <div class="compare-player-slot empty">
-          <div class="player-slot-plus" id="playerBPlus">+</div>
-          <div class="player-slot-hint">选择第二个球员</div>
-        </div>
-      </div>
-
-      <div class="compare-selector" style="margin-top:24px;">
-        <div class="compare-selector-label">输入第二个球员名字</div>
-        <div style="position:relative;">
-          <input type="text" class="player-search-input" id="compareInputB"
-                 placeholder="输入球员名字，例如 Stephen Curry"
-                 autocomplete="off" spellcheck="false"/>
-          <div class="autocomplete-dropdown" id="autocompleteDropdownB"></div>
-        </div>
-        <button class="search-btn" onclick="startCompareSearch('B')" style="margin-top:12px;">确认</button>
-      </div>
-    </div>
-  `;
-
-  // Add autocomplete listener for compare input B
-  const compareInputB = document.getElementById('compareInputB');
-  const dropdownB = document.getElementById('autocompleteDropdownB');
-
-  compareInputB.addEventListener('input', (e) => {
-    const query = e.target.value.trim();
-    if (query.length < 2) {
-      dropdownB.classList.remove('show');
-      return;
-    }
-    clearTimeout(compareSearchTimeoutB);
-    compareSearchTimeoutB = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/player/search?q=${encodeURIComponent(query)}`);
-        const json = await res.json();
-        showCompareAutocomplete('B', json.results || []);
-      } catch (err) {
-        dropdownB.classList.remove('show');
-      }
-    }, 200);
-  });
-
-  compareInputB.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      dropdownB.classList.remove('show');
-      startCompareSearch('B');
-    }
-  });
-
-  compareInputB.addEventListener('blur', () => {
-    setTimeout(() => dropdownB.classList.remove('show'), 200);
-  });
-
-  compareInputB.focus();
-}
-
-async function pollCompareJobStatus(jobId, playerName, slot) {
-  const content = document.getElementById('playerContent');
-  let pollInterval = null;
-
-  const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-
-  const poll = async () => {
-    try {
-      const res = await fetch(`/api/player/job/${jobId}`);
-      const job = await res.json();
-
-      if (job.status === 'completed' && job.data) {
-        // Validate data - if name looks like URL, data is corrupted
-        const meta = job.data.meta || {};
-        if (isUrlPattern(meta.name_en)) {
-          if (pollInterval) clearInterval(pollInterval);
-          content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-            <div style="margin-top:12px;text-align:center;">
-              <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-            </div>`;
-          return;
-        }
-
-        if (pollInterval) clearInterval(pollInterval);
-        if (slot === 'A') {
-          playerAData = job.data;
-          showPlayerAPreview();
-        } else {
-          playerBData = job.data;
-          showCompareView();
-        }
-      } else if (job.status === 'failed') {
-        if (pollInterval) clearInterval(pollInterval);
-        content.innerHTML = `<div class="error-box"><strong>抓取失败</strong>${job.error || '未知错误'}</div>`;
-      } else if (job.status === 'completed' && !job.data) {
-        // Job completed but no data - likely scrape failed silently
-        if (pollInterval) clearInterval(pollInterval);
-        content.innerHTML = `<div class="error-box"><strong>抓取失败</strong>未能获取到球员数据，请重试。</div>
-          <div style="margin-top:12px;text-align:center;">
-            <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-          </div>`;
-      }
-      // Otherwise keep polling
-    } catch (err) {
-      if (pollInterval) clearInterval(pollInterval);
-      content.innerHTML = `<div class="error-box"><strong>加载失败</strong>${err.message}</div>`;
-    }
-  };
-
-  // Initial poll
-  await poll();
-
-  // Set up interval if still active
-  pollInterval = setInterval(poll, 1500);
-}
-
-function showCompareView() {
-  if (!playerAData || !playerBData) return;
-
-  const content = document.getElementById('playerContent');
-
-  const metaA = playerAData.meta || {};
-  const metaB = playerBData.meta || {};
-
-  // Validate - if name looks like a URL, data is corrupted
-  const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-  if (isUrlPattern(metaA.name_en) || isUrlPattern(metaB.name_en)) {
-    content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。如果问题持续，请联系支持。</div>
-      <div style="margin-top:12px;text-align:center;">
-        <button class="search-btn" onclick="exitCompareMode(); switchTab('compare');">重新选择球员</button>
-      </div>`;
-    return;
-  }
-
-  const ctA = playerAData.career_totals || {};
-  const ctB = playerBData.career_totals || {};
-  const perA = playerAData.per_game || [];
-  const perB = playerBData.per_game || [];
-
-  // Calculate peak stats (best season per game)
-  const peakA = getPeakStats(perA);
-  const peakB = getPeakStats(perB);
-
-  const html = `
-    <div class="compare-view active">
-      <div class="compare-header">
-        <div class="compare-title">球员数据对比</div>
-        <button class="compare-close" onclick="exitCompareMode()">关闭</button>
-      </div>
-      <div class="compare-players">
-        <div class="compare-player-card player-a">
-          <div class="player-meta-card" style="margin-bottom:0;border:none;padding:0;">
-            <div class="player-avatar">${getInitials(metaA.name_en || '')}</div>
-            <div class="player-info">
-              <div class="player-name">${metaA.name_en || 'N/A'}</div>
-              <div class="player-name-cn">${getCnName(metaA.name_en || '')}</div>
-            </div>
-          </div>
-        </div>
-        <div class="compare-vs-badge">VS</div>
-        <div class="compare-player-card player-b">
-          <div class="player-meta-card" style="margin-bottom:0;border:none;padding:0;">
-            <div class="player-avatar">${getInitials(metaB.name_en || '')}</div>
-            <div class="player-info">
-              <div class="player-name">${metaB.name_en || 'N/A'}</div>
-              <div class="player-name-cn">${getCnName(metaB.name_en || '')}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="compare-players" style="margin-top:24px;">
-        <table class="compare-stats-table">
-          <tr>
-            <th>球员</th>
-            <th>${metaA.name_en?.split(' ').pop() || 'A'}</th>
-            <th>${metaB.name_en?.split(' ').pop() || 'B'}</th>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯赛季数</td>
-            <td>${ctA.seasons || '-'}</td>
-            <td>${ctB.seasons || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯总得分</td>
-            <td class="${ctA.points > ctB.points ? 'compare-stat-better' : ''}">${ctA.points || '-'}</td>
-            <td class="${ctB.points > ctA.points ? 'compare-stat-better' : ''}">${ctB.points || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯总篮板</td>
-            <td class="${ctA.rebounds > ctB.rebounds ? 'compare-stat-better' : ''}">${ctA.rebounds || '-'}</td>
-            <td class="${ctB.rebounds > ctA.rebounds ? 'compare-stat-better' : ''}">${ctB.rebounds || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯总助攻</td>
-            <td class="${ctA.assists > ctB.assists ? 'compare-stat-better' : ''}">${ctA.assists || '-'}</td>
-            <td class="${ctB.assists > ctA.assists ? 'compare-stat-better' : ''}">${ctB.assists || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯场均得分</td>
-            <td class="${ctA.ppg > ctB.ppg ? 'compare-stat-better' : ''}">${ctA.ppg || '-'}</td>
-            <td class="${ctB.ppg > ctA.ppg ? 'compare-stat-better' : ''}">${ctB.ppg || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯场均篮板</td>
-            <td class="${ctA.rpg > ctB.rpg ? 'compare-stat-better' : ''}">${ctA.rpg || '-'}</td>
-            <td class="${ctB.rpg > ctA.rpg ? 'compare-stat-better' : ''}">${ctB.rpg || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">生涯场均助攻</td>
-            <td class="${ctA.apg > ctB.apg ? 'compare-stat-better' : ''}">${ctA.apg || '-'}</td>
-            <td class="${ctB.apg > ctA.apg ? 'compare-stat-better' : ''}">${ctB.apg || '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">投篮命中率</td>
-            <td class="${ctA.fg_pct > ctB.fg_pct ? 'compare-stat-better' : ''}">${ctA.fg_pct ? (ctA.fg_pct * 100).toFixed(1) + '%' : '-'}</td>
-            <td class="${ctB.fg_pct > ctA.fg_pct ? 'compare-stat-better' : ''}">${ctB.fg_pct ? (ctB.fg_pct * 100).toFixed(1) + '%' : '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">三分命中率</td>
-            <td class="${ctA.three_pct > ctB.three_pct ? 'compare-stat-better' : ''}">${ctA.three_pct ? (ctA.three_pct * 100).toFixed(1) + '%' : '-'}</td>
-            <td class="${ctB.three_pct > ctA.three_pct ? 'compare-stat-better' : ''}">${ctB.three_pct ? (ctB.three_pct * 100).toFixed(1) + '%' : '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">罚球命中率</td>
-            <td class="${ctA.ft_pct > ctB.ft_pct ? 'compare-stat-better' : ''}">${ctA.ft_pct ? (ctA.ft_pct * 100).toFixed(1) + '%' : '-'}</td>
-            <td class="${ctB.ft_pct > ctA.ft_pct ? 'compare-stat-better' : ''}">${ctB.ft_pct ? (ctB.ft_pct * 100).toFixed(1) + '%' : '-'}</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">巅峰赛季得分</td>
-            <td class="${peakA.ppg > peakB.ppg ? 'compare-stat-better' : ''}">${peakA.ppg || '-'} PPG</td>
-            <td class="${peakB.ppg > peakA.ppg ? 'compare-stat-better' : ''}">${peakB.ppg || '-'} PPG</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">巅峰赛季篮板</td>
-            <td class="${peakA.rpg > peakB.rpg ? 'compare-stat-better' : ''}">${peakA.rpg || '-'} RPG</td>
-            <td class="${peakB.rpg > peakA.rpg ? 'compare-stat-better' : ''}">${peakB.rpg || '-'} RPG</td>
-          </tr>
-          <tr>
-            <td class="compare-stat-label">巅峰赛季助攻</td>
-            <td class="${peakA.apg > peakB.apg ? 'compare-stat-better' : ''}">${peakA.apg || '-'} APG</td>
-            <td class="${peakB.apg > peakA.apg ? 'compare-stat-better' : ''}">${peakB.apg || '-'} APG</td>
-          </tr>
-        </table>
-      </div>
-    </div>
-  `;
-
-  content.innerHTML = html;
-
-  // Draw hexagon chart after content is set
-  drawHexagonChart(ctA, ctB, metaA.name_en || '', metaB.name_en || '');
-}
-
-function drawHexagonChart(statsA, statsB, nameA, nameB) {
-  // Stats to compare: PPG, RPG, APG, FG%, 3P%, FT%
-  const labels = ['得分', '篮板', '助攻', '投篮%', '三分%', '罚球%'];
-  const dataKeys = ['ppg', 'rpg', 'apg', 'fg_pct', 'three_pct', 'ft_pct'];
-
-  // Get values and normalize to 0-100 scale (relative to max of both players)
-  const valuesA = [];
-  const valuesB = [];
-
-  for (let i = 0; i < dataKeys.length; i++) {
-    const fieldName = dataKeys[i];
-    let valA = parseFloat(statsA[fieldName]);
-    let valB = parseFloat(statsB[fieldName]);
-
-    // Handle missing or invalid values
-    if (isNaN(valA)) valA = 0;
-    if (isNaN(valB)) valB = 0;
-
-    // Use the maximum of both players as the scale for this stat
-    const maxVal = Math.max(valA, valB, 0.001);
-    const scale = maxVal > 0 ? maxVal : 1;
-
-    // Normalize to 0-100 relative to the max of both players
-    valuesA.push(Math.max(2, Math.min(100, (valA / scale) * 100)));
-    valuesB.push(Math.max(2, Math.min(100, (valB / scale) * 100)));
-  }
-
-  // Create SVG hexagon
-  const cx = 160, cy = 160, radius = 120;
-  const chartHtml = createHexagonSvg(cx, cy, radius, labels, valuesA, valuesB, nameA, nameB);
-
-  // Insert chart into the compare view (after stats table)
-  const statsTable = document.querySelector('.compare-stats-table');
-  if (statsTable) {
-    const chartContainer = document.createElement('div');
-    chartContainer.className = 'hexagon-chart-container';
-    chartContainer.innerHTML = `
-      <div class="hexagon-chart">
-        ${chartHtml}
-      </div>
-      <div class="hexagon-legend">
-        <div class="hexagon-legend-item">
-          <div class="hexagon-legend-color-a"></div>
-          <span>${nameA.split(' ').pop()}</span>
-        </div>
-        <div class="hexagon-legend-item">
-          <div class="hexagon-legend-color-b"></div>
-          <span>${nameB.split(' ').pop()}</span>
-        </div>
-      </div>
-    `;
-    statsTable.parentNode.insertBefore(chartContainer, statsTable.nextSibling);
-  }
-}
-
-function createHexagonSvg(cx, cy, radius, labels, valuesA, valuesB, nameA, nameB) {
-  const numAxes = labels.length;
-  const angleStep = (Math.PI * 2) / numAxes;
-  const gridLevels = [20, 40, 60, 80, 100];
-
-  // SVG viewBox should accommodate labels outside the circle
-  const viewBox = `0 0 ${cx * 2 + 60} ${cy * 2 + 60}`;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">`;
-
-  // Draw grid hexagons
-  for (const level of gridLevels) {
-    const r = (level / 100) * radius;
-    let points = [];
-    for (let i = 0; i < numAxes; i++) {
-      const angle = angleStep * i - Math.PI / 2;
-      const x = cx + r * Math.cos(angle);
-      const y = cy + r * Math.sin(angle);
-      points.push(`${x},${y}`);
-    }
-    svg += `<polygon class="hexagon-grid" points="${points.join(' ')}"/>`;
-  }
-
-  // Draw axes
-  for (let i = 0; i < numAxes; i++) {
-    const angle = angleStep * i - Math.PI / 2;
-    const x = cx + radius * Math.cos(angle);
-    const y = cy + radius * Math.sin(angle);
-    svg += `<line class="hexagon-axis" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
-
-    // Labels
-    const labelRadius = radius + 20;
-    const lx = cx + labelRadius * Math.cos(angle);
-    const ly = cy + labelRadius * Math.sin(angle);
-    svg += `<text class="hexagon-chart-label" x="${lx}" y="${ly}" dy="0.35em">${labels[i]}</text>`;
-  }
-
-  // Create hexagon area for player A
-  let pointsA = [];
-  let pointsB = [];
-  for (let i = 0; i < numAxes; i++) {
-    const angle = angleStep * i - Math.PI / 2;
-    const rA = (valuesA[i] / 100) * radius;
-    const rB = (valuesB[i] / 100) * radius;
-    pointsA.push(`${cx + rA * Math.cos(angle)},${cy + rA * Math.sin(angle)}`);
-    pointsB.push(`${cx + rB * Math.cos(angle)},${cy + rB * Math.sin(angle)}`);
-  }
-
-  svg += `<polygon class="hexagon-area-a" points="${pointsA.join(' ')}"/>`;
-  svg += `<polygon class="hexagon-area-b" points="${pointsB.join(' ')}"/>`;
-
-  svg += '</svg>';
-  return svg;
-}
-
-function getPeakStats(perGame) {
-  if (!perGame || perGame.length === 0) return {};
-
-  let peak = { ppg: 0, rpg: 0, apg: 0, g: 0 };
-
-  for (const s of perGame) {
-    const ppg = parseFloat(s.PTS) || 0;
-    const rpg = parseFloat(s.TRB) || 0;
-    const apg = parseFloat(s.AST) || 0;
-    const g = parseInt(s.G) || 0;
-
-    // Only count seasons with meaningful games (at least 20 games)
-    if (g >= 20) {
-      if (ppg > peak.ppg) peak.ppg = ppg;
-      if (rpg > peak.rpg) peak.rpg = rpg;
-      if (apg > peak.apg) peak.apg = apg;
-    }
-  }
-
-  return {
-    ppg: peak.ppg > 0 ? peak.ppg.toFixed(1) : null,
-    rpg: peak.rpg > 0 ? peak.rpg.toFixed(1) : null,
-    apg: peak.apg > 0 ? peak.apg.toFixed(1) : null
-  };
-}
-
-// ===== TAB SWITCHING =====
-let currentTab = 'games';
-
-function switchTab(tab) {
-  currentTab = tab;
-
-  // Update tab buttons
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
-  });
-
-  // Show/hide sections
-  document.getElementById('gamesSection').classList.toggle('hidden', tab !== 'games');
-  document.getElementById('playerSection').classList.toggle('active', tab === 'player');
-  document.getElementById('teamsSection').classList.toggle('hidden', tab !== 'teams');
-
-  // Hide date input and related elements when in player tab
-  const searchBar = document.querySelector('.search-bar');
-  const quickDates = document.getElementById('quickDates');
-  const compareBtn = document.getElementById('compareBtn');
-  if (tab === 'player') {
-    searchBar.style.display = 'none';
-    quickDates.style.display = 'none';
-    // Always show compare button in player tab
-    compareBtn.style.display = 'inline-block';
-  } else if (tab === 'teams') {
-    searchBar.style.display = 'none';
-    quickDates.style.display = 'none';
-    compareBtn.style.display = 'none';
-    // Load teams list if not yet loaded
-    if (!window._teamsLoaded) loadTeamsList();
-    // Render current team tab content (standings by default)
-    loadTeamContent();
-  } else {
-    searchBar.style.display = 'flex';
-    quickDates.style.display = 'flex';
-    // Hide compare button in games tab (unless in compare mode)
-    if (!compareMode) {
-      compareBtn.style.display = 'none';
-    }
-  }
-}
-
-// ===== GO TO PLAYER =====
-function goToPlayer(playerName) {
-  if (!playerName) return;
-  // Exit compare mode if active
-  if (compareMode) exitCompareMode();
-  // Switch to player tab
-  switchTab('player');
-  // Set input and search
-  playerInput.value = playerName;
-  searchPlayer();
-}
-
-// ===== TEAMS =====
-let currentTeamTab = 'standings';
-let currentTeamAbbr = '';
-let currentTeamYear = (() => {
-  const now = new Date();
-  return now.getMonth() >= 6 ? now.getFullYear() + 1 : now.getFullYear();
-})();
-let teamsData = [];
-const _teamCache = {};  // key: `${abbr}-${year}-${tab}`, value: {html, ts}
-const _teamCacheMax = 20;
-const _teamCacheTTL = 30 * 60 * 1000;  // 30 minutes
-
-async function loadTeamsList() {
-  window._teamsLoaded = true;
-  const res = await fetch('/api/teams');
-  const json = await res.json();
-  teamsData = json.teams || [];
-  const select = document.getElementById('teamSelect');
-  select.innerHTML = '<option value="">— 选择球队 —</option>';
-  // Add conference groups
-  const east = teamsData.filter(t => ['ATL','BOS','BRK','CHO','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'].includes(t.abbr));
-  const west = teamsData.filter(t => !east.includes(t));
-  if (east.length) {
-    const g1 = document.createElement('optgroup');
-    g1.label = '东部联盟';
-    east.sort((a,b) => a.name_cn.localeCompare(b.name_cn, 'zh'));
-    east.forEach(t => { g1.appendChild(new Option(`${t.name_cn} (${t.abbr})`, t.abbr)); });
-    select.appendChild(g1);
-  }
-  if (west.length) {
-    const g2 = document.createElement('optgroup');
-    g2.label = '西部联盟';
-    west.sort((a,b) => a.name_cn.localeCompare(b.name_cn, 'zh'));
-    west.forEach(t => { g2.appendChild(new Option(`${t.name_cn} (${t.abbr})`, t.abbr)); });
-    select.appendChild(g2);
-  }
-  // Populate year dropdown dynamically (current year back to 2010)
-  const yearSelect = document.getElementById('teamYearSelect');
-  if (yearSelect && yearSelect.options.length === 0) {
-    const currentYear = new Date().getFullYear();
-    const currentNBAYear = new Date().getMonth() >= 6 ? currentYear + 1 : currentYear;
-    for (let y = currentNBAYear; y >= 2010; y--) {
-      const opt = document.createElement('option');
-      opt.value = y;
-      opt.textContent = `${y} 赛季`;
-      yearSelect.appendChild(opt);
-    }
-  }
-  if (yearSelect) yearSelect.value = currentTeamYear;
-}
-
-function switchTeamTab(tab) {
-  currentTeamTab = tab;
-  document.querySelectorAll('.teams-tab-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.teamtab === tab);
-  });
-  loadTeamContent();
-}
-
-async function selectTeam(abbr) {
-  currentTeamAbbr = abbr;
-  if (!abbr) {
-    document.getElementById('teamsContent').innerHTML = '';
-    return;
-  }
-  document.getElementById('teamsContent').innerHTML = '<div class="player-loading">加载中...</div>';
-  await loadTeamContent();
-}
-
-function selectTeamYear(year) {
-  currentTeamYear = parseInt(year);
-  if (currentTeamAbbr) {
-    loadTeamContent();
-  }
-}
-
-async function loadTeamContent() {
-  const content = document.getElementById('teamsContent');
-  if (currentTeamTab === 'standings') {
-    await renderStandings();
-  } else if (currentTeamTab === 'roster') {
-    await renderTeamRoster();
-  } else if (currentTeamTab === 'stats') {
-    await renderTeamStats();
-  }
-}
-
-async function renderStandings() {
-  const content = document.getElementById('teamsContent');
-  content.innerHTML = '<div class="player-loading">加载排名榜...</div>';
-  try {
-    const res = await fetch('/api/standings');
-    const json = await res.json();
-    const conferences = json.conferences || [];
-
-    let html = '';
-    for (const conf of conferences) {
-      html += `<div class="standings-conf">
-        <h3 class="standings-conf-title">${conf.name}</h3>
-        <table class="standings-table">
-          <thead>
-            <tr>
-              <th>#</th><th>球队</th><th>胜-负</th><th>胜率</th><th>胜场差</th><th>连胜</th>
-              <th>场均得分</th><th>场均失分</th><th>近10场</th>
-            </tr>
-          </thead>
-          <tbody>`;
-      conf.teams.sort((a, b) => parseFloat(b.pct || 0) - parseFloat(a.pct || 0));
-      conf.teams.forEach((t, i) => {
-        const seed = i + 1;
-        const streak = t.streak || '';
-        const streakClass = streak.startsWith('W') ? 'pm-plus' : streak.startsWith('L') ? 'pm-minus' : '';
-        const isCurrentTeam = t.abbr === currentTeamAbbr;
-        const rowClass = isCurrentTeam ? 'highlight-row' : '';
-        html += `<tr class="${rowClass}">
-          <td class="seed-cell">${seed}</td>
-          <td class="team-cell" onclick="selectTeamAndShow('${t.abbr}', 'roster')">
-            <span class="team-name-cell">${t.abbr === currentTeamAbbr ? `▶ ` : ''}${t.location || ''} ${t.name}</span>
-          </td>
-          <td class="stat-cell">${t.wins}-${t.losses}</td>
-          <td class="stat-cell">${t.pct || '-'}</td>
-          <td class="stat-cell">${t.gb || '-'}</td>
-          <td class="stat-cell ${streakClass}">${streak}</td>
-          <td class="stat-cell">${t.pts_per_g || '-'}</td>
-          <td class="stat-cell">${t.opp_pts_per_g || '-'}</td>
-          <td class="stat-cell">${t.last10 || '-'}</td>
-        </tr>`;
-      });
-      html += '</tbody></table></div>';
-    }
-    content.innerHTML = html;
-  } catch (e) {
-    content.innerHTML = `<div class="error-box">加载失败: ${e.message}</div>`;
-  }
-}
-
-async function renderTeamRoster() {
-  const content = document.getElementById('teamsContent');
-  if (!currentTeamAbbr) { content.innerHTML = '<div class="empty-state">请先选择球队</div>'; return; }
-
-  // Check cache
-  const cacheKey = `${currentTeamAbbr}-${currentTeamYear}-roster`;
-  const cached = _teamCache[cacheKey];
-  if (cached && Date.now() - cached.ts < _teamCacheTTL) {
-    content.innerHTML = cached.html;
-    return;
-  }
-
-  content.innerHTML = '<div class="player-loading">加载阵容数据...</div>';
-  try {
-    const res = await fetch(`/api/team/${currentTeamAbbr}/roster?year=${currentTeamYear}`);
-    if (!res.ok) { const e = await res.json(); throw new Error(e.error || '加载失败'); }
-    const data = await res.json();
-    const roster = data.roster || [];
-    const t = data.totals || {};
-
-    // Team summary
-    let html = `<div class="team-summary-card">
-      <div class="team-summary-title">${data.team_name}</div>
-      <div class="team-summary-season">${data.season} 赛季</div>
-      <div class="team-summary-stats">
-        <div class="team-stat-chip"><span class="ts-label">赛季得分</span><span class="ts-val">${t.pts_per_g || '-'}</span></div>
-        <div class="team-stat-chip"><span class="ts-label">篮板</span><span class="ts-val">${t.trb_per_g || '-'}</span></div>
-        <div class="team-stat-chip"><span class="ts-label">助攻</span><span class="ts-val">${t.ast_per_g || '-'}</span></div>
-      </div>
-    </div>`;
-
-    // Roster table
-    html += `<table class="stats-table roster-table">
-      <thead>
-        <tr>
-          <th></th><th>球员</th><th>位置</th><th>年龄</th><th>出场</th><th>首发</th>
-          <th>时间</th><th>得分</th><th>篮板</th><th>助攻</th>
-          <th>投篮</th><th>三分</th><th>罚球</th>
-        </tr>
-      </thead>
-      <tbody>`;
-
-    roster.forEach((p, i) => {
-      const cnName = p.name_cn || p.name_en;
-      html += `<tr>
-        <td></td>
-        <td>
-          <span class="player-name clickable" onclick="goToPlayer('${p.name_en.replace(/'/g, "\\'")}')">${cnName}</span>
-          <span class="player-name-cn">${p.name_en}</span>
-        </td>
-        <td class="stat-cell">${p.pos || '-'}</td>
-        <td class="stat-cell">${p.age || '-'}</td>
-        <td class="stat-cell">${p.games || '-'}</td>
-        <td class="stat-cell">${p.games_started || '-'}</td>
-        <td class="stat-cell mp-cell">${p.mp || '-'}</td>
-        <td class="stat-cell">${p.pts || '-'}</td>
-        <td class="stat-cell">${p.reb || '-'}</td>
-        <td class="stat-cell">${p.ast || '-'}</td>
-        <td class="stat-cell">${p.fg || '-'}</td>
-        <td class="stat-cell">${p['3pt'] || '-'}</td>
-        <td class="stat-cell">${p.ft || '-'}</td>
-      </tr>`;
-    });
-
-    html += '</tbody></table>';
-    content.innerHTML = html;
-
-    // Cache result
-    if (Object.keys(_teamCache).length >= _teamCacheMax) {
-      const oldest = Object.keys(_teamCache).sort((a, b) => _teamCache[a].ts - _teamCache[b].ts)[0];
-      delete _teamCache[oldest];
-    }
-    _teamCache[cacheKey] = { html, ts: Date.now() };
-  } catch (e) {
-    content.innerHTML = `<div class="error-box">加载失败: ${e.message}</div>`;
-  }
-}
-
-async function renderTeamStats() {
-  const content = document.getElementById('teamsContent');
-  if (!currentTeamAbbr) { content.innerHTML = '<div class="empty-state">请先选择球队</div>'; return; }
-
-  // Check cache
-  const cacheKey = `${currentTeamAbbr}-${currentTeamYear}-stats`;
-  const cached = _teamCache[cacheKey];
-  if (cached && Date.now() - cached.ts < _teamCacheTTL) {
-    content.innerHTML = cached.html;
-    return;
-  }
-
-  content.innerHTML = '<div class="player-loading">加载球队数据...</div>';
-  try {
-    const res = await fetch(`/api/team/${currentTeamAbbr}/stats?year=${currentTeamYear}`);
-    if (!res.ok) { const e = await res.json(); throw new Error(e.error || '加载失败'); }
-    const data = await res.json();
-    const s = data.stats || {};
-
-    const statGroups = [
-      { label: '得分', stats: [
-        ['pts', '场均得分', s.pts], ['fg', '投篮命中', s.fg], ['fga', '投篮出手', s.fga], ['fg_pct', '投篮%', s.fg_pct],
-        ['3pt', '三分命中', s['3pt']], ['3pta', '三分出手', s['3pta']], ['3p_pct', '三分%', s['3p_pct']],
-        ['ft', '罚球命中', s.ft], ['fta', '罚球出手', s.fta], ['ft_pct', '罚球%', s.ft_pct],
-      ]},
-      { label: '篮板', stats: [
-        ['reb', '场均篮板', s.reb], ['orb', '前场篮板', s.orb], ['drb', '后场篮板', s.drb],
-      ]},
-      { label: '其他', stats: [
-        ['ast', '场均助攻', s.ast], ['stl', '场均抢断', s.stl], ['blk', '场均盖帽', s.blk],
-        ['tov', '场均失误', s.tov], ['pf', '场均犯规', s.pf], ['games', '出场数', s.games],
-        ['mp', '场均时间', s.mp],
-      ]},
-    ];
-
-    let html = `<div class="team-summary-card">
-      <div class="team-summary-title">${data.team_name}</div>
-      <div class="team-summary-season">${data.season} 赛季 · 球队数据</div>
-    </div>`;
-
-    for (const group of statGroups) {
-      html += `<div class="stat-group-card">
-        <h4 class="stat-group-title">${group.label}</h4>
-        <div class="stat-group-grid">`;
-      for (const [key, label, val] of group.stats) {
-        html += `<div class="stat-item-card">
-          <div class="stat-item-label">${label}</div>
-          <div class="stat-item-value">${val || '-'}</div>
-        </div>`;
-      }
-      html += '</div></div>';
-    }
-
-    content.innerHTML = html;
-
-    // Cache result
-    if (Object.keys(_teamCache).length >= _teamCacheMax) {
-      const oldest = Object.keys(_teamCache).sort((a, b) => _teamCache[a].ts - _teamCache[b].ts)[0];
-      delete _teamCache[oldest];
-    }
-    _teamCache[cacheKey] = { html, ts: Date.now() };
-  } catch (e) {
-    content.innerHTML = `<div class="error-box">加载失败: ${e.message}</div>`;
-  }
-}
-
-function selectTeamAndShow(abbr, tab) {
-  currentTeamAbbr = abbr;
-  document.getElementById('teamSelect').value = abbr;
-  if (tab) {
-    currentTeamTab = tab;
-    document.querySelectorAll('.teams-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.teamtab === tab));
-  }
-  // Sync year dropdown
-  const yearSelect = document.getElementById('teamYearSelect');
-  if (yearSelect) {
-    yearSelect.value = currentTeamYear;
-  }
-  loadTeamContent();
-}
-
-// ===== PLAYER NAME TRANSLATION =====
-let PLAYER_NAMES_CN = {};
-
-async function loadTranslationDict() {
-  try {
-    const res = await fetch('/api/player/search?q=a');
-    const json = await res.json();
-    if (json.results) {
-      json.results.forEach(r => {
-        PLAYER_NAMES_CN[r.en] = r.cn;
-      });
-    }
-  } catch (e) {}
-}
-
-function getCnName(enName) {
-  return PLAYER_NAMES_CN[enName] || enName;
-}
-
-function getInitials(enName) {
-  const parts = enName.split(' ');
-  if (parts.length >= 2) {
-    return parts[0][0] + parts[1][0];
-  }
-  return enName.substring(0, 2).toUpperCase();
-}
-
-// ===== PLAYER SEARCH =====
-let searchTimeout = null;
-const playerInput = document.getElementById('playerSearchInput');
-const dropdown = document.getElementById('autocompleteDropdown');
-
-playerInput.addEventListener('input', (e) => {
-  const query = e.target.value.trim();
-
-  if (searchTimeout) clearTimeout(searchTimeout);
-
-  if (query.length < 2) {
-    dropdown.classList.remove('show');
-    return;
-  }
-
-  searchTimeout = setTimeout(async () => {
-    try {
-      const res = await fetch(`/api/player/search?q=${encodeURIComponent(query)}`);
-      const json = await res.json();
-      showAutocomplete(json.results || []);
-    } catch (err) {
-      dropdown.classList.remove('show');
-    }
-  }, 200);
-});
-
-playerInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    dropdown.classList.remove('show');
-    searchPlayer();
+scoreViewport.addEventListener('change',()=>{
+  const first=S.scorePage*scorePageSize;
+  scorePageSize=scoreViewport.matches?1:3;
+  S.scorePage=Math.floor(first/scorePageSize);
+  const scores=$('#overviewScores');
+  if(S.route==='overview'&&scores&&S.scoreDate===S.date&&scores.getAttribute('aria-busy')!=='true'){
+    scores.innerHTML=overviewScores(S.games);syncOverviewScoreControls();
   }
 });
-
-playerInput.addEventListener('blur', () => {
-  // Delay to allow click on dropdown
-  setTimeout(() => dropdown.classList.remove('show'), 200);
-});
-
-function showAutocomplete(results) {
-  if (results.length === 0) {
-    dropdown.classList.remove('show');
-    return;
-  }
-
-  dropdown.innerHTML = results.map(r => `
-    <div class="autocomplete-item" onclick="selectPlayer('${r.en.replace(/'/g, "\\'")}')">
-      <span class="cn-name">${r.cn}</span>
-      <span class="en-name">${r.en}</span>
-    </div>
-  `).join('');
-
-  dropdown.classList.add('show');
+function overviewFeature(games){
+  const featured=games.find(g=>g.state==='in') || games.find(g=>g.state==='post') || games[0];
+  return `<div class="feature-top"><span class="eyebrow">${featured?'MATCH SPOTLIGHT / 焦点对决':'THE NEXT CHAPTER'}</span>${featured?badge(featured):'<span class="pill">休赛日</span>'}</div>${featured?featureMatch(featured):'<div><h2>留一点期待，<br>给下一场比赛。</h2><p class="subtitle">切换比赛日期，重温精彩对决。</p></div>'}<div class="feature-bottom"><span>${featured?h(featured.venue || 'NBA 赛场'):h(seasonName(S.season))+' NBA'}</span>${featured?`<button class="text-link" data-action="game" data-id="${h(featured.id)}">进入比赛 ${icon('arrow')}</button>`:'<a href="#games" class="text-link">浏览赛程 ↗</a>'}</div>`;
 }
-
-function selectPlayer(name) {
-  playerInput.value = name;
-  dropdown.classList.remove('show');
-  searchPlayer();
+function overviewInsight(games){
+  const closeGames=games.filter(g=>g.state==='post'&&g.home&&g.away).sort((a,b)=>Math.abs(a.home.score-a.away.score)-Math.abs(b.home.score-b.away.score));
+  return `<span class="insight-icon">${closeGames.length?integer(Math.abs(closeGames[0].home.score-closeGames[0].away.score)):'↗'}</span><div><h3>${closeGames.length?'分之差，比赛的悬念留到最后':'建立你的篮球观察清单'}</h3><p>${closeGames.length?h(closeGames[0].away.name+' 与 '+closeGames[0].home.name+' 是当天分差最小的已结束对决。'):'关注喜欢的球队与球员，让每一次打开都有你的主场。'}</p></div><a class="text-link" href="#saved">我的主场 ${icon('arrow')}</a>`;
 }
-
-async function searchPlayer(forceRefresh = false) {
-  const query = playerInput.value.trim();
-  if (!query) return;
-
-  // If in compare mode, search for player B
-  if (compareMode && playerAData && !playerBData) {
-    await startCompareSearch('B');
-    return;
-  }
-
-  const content = document.getElementById('playerContent');
-  content.innerHTML = '<div class="player-loading">正在连接服务器...</div>';
-
-  try {
-    // Use async API for non-cached requests
-    const asyncUrl = `/api/player/async/${encodeURIComponent(query)}${forceRefresh ? '?refresh=1' : ''}`;
-    const asyncRes = await fetch(asyncUrl);
-    const asyncJson = await asyncRes.json();
-
-    if (!asyncRes.ok) {
-      content.innerHTML = `<div class="error-box"><strong>未找到球员</strong>${asyncJson.error || ''}</div>`;
-      return;
-    }
-
-    // If cached, data is returned directly
-    if (asyncJson.status === 'cached' && asyncJson.data) {
-      playerAData = asyncJson.data;
-      document.getElementById('compareBtn').style.display = 'inline-block';
-      renderPlayerProfile(asyncJson.data);
-      return;
-    }
-
-    // Otherwise, we have a job_id - poll for status
-    if (asyncJson.job_id) {
-      await pollJobStatus(asyncJson.job_id, query);
-    }
-  } catch (err) {
-    content.innerHTML = `<div class="error-box"><strong>加载失败</strong>${err.message}</div>`;
-  }
+async function overview(signal){
+  if(!['pts','reb','ast'].includes(S.metric))S.metric='pts';
+  const results=await Promise.allSettled([api(`/api/games/${S.date}`,signal),api(`/api/leaders?season=${S.season}&metric=${S.metric}`,signal),api(`/api/standings?season=${S.season}`,signal)]); if(signal.aborted) return;
+  const [games,leaders,standing]=results.map(r=>r.status==='fulfilled'?r.value:null);metadata([games,leaders,standing]);
+  const failures=results.filter(r=>r.status==='rejected');if(failures.length) notice('部分数据暂不可用，可重新加载。'+failures.map(r=>r.reason.message).join(' '));
+  S.games=games?.data.games || [];S.data={leaders:leaders?.data,standing:standing?.data};
+  if(S.scoreDate!==S.date)S.scorePage=0;
+  S.scoreDate=S.date;
+  $('#view').innerHTML=intro('YOUR DAILY BASKETBALL BRIEF','全场视野','每一场比赛，每一份热爱。',`<a class="btn" href="#compare">${icon('compare')}球员对比</a><button class="btn primary" data-action="refresh">${icon('refresh')}刷新赛场</button>`)+`<div class="hero-grid"><section class="hero"><div class="eyebrow"><i></i> THE COURT IS CALLING</div><span class="hero-index">82</span><h2>每一场，<br>都值得<em>解读。</em></h2><p id="overviewBrief">${overviewBrief(S.games)}</p><a class="btn lime" href="#games">进入今日赛场 ${icon('arrow')}</a>${court}<span class="hero-tag">BEYOND THE SCORE</span></section><section class="feature-game" id="overviewFeature">${overviewFeature(S.games)}</section></div><section><div class="section-heading"><h2>赛场速递 <span>ON THE COURT</span></h2>${dateTools()}</div><div id="overviewScores" aria-busy="false">${overviewScores(S.games)}</div></section><div class="dashboard-lower"><section class="panel"><div class="panel-heading"><div><h2>球员风向标</h2><div class="eyebrow">${h(seasonName(S.season))} · REGULAR SEASON</div></div><div class="mini-tabs">${['pts','reb','ast'].map(m=>`<button data-action="metric" data-value="${m}" class="${S.metric===m?'active':''}">${metrics[m][0]}</button>`).join('')}</div></div>${leaders?.data.players.length?leaderRows(leaders.data.players.slice(0,5)):empty('榜单暂未就绪','赛季数据发布后会在这里更新。')}<div class="panel-foot"><span>赛季场均 · 数据源排名口径</span><a class="text-link" href="#leaders">完整榜单 ↗</a></div></section><section class="panel"><div class="panel-heading"><div><h2>联盟格局</h2><div class="eyebrow">THE RACE TO THE PLAYOFFS</div></div><div class="mini-tabs">${[0,1].map(i=>`<button data-action="conference" data-value="${i}" class="${S.conference===i?'active':''}">${i===0?'东部':'西部'}</button>`).join('')}</div></div>${miniStandings(standing?.data.conferences[S.conference])}<div class="panel-foot"><span>${h(seasonName(S.season))} 常规赛</span><a class="text-link" href="#teams">全部排名 ↗</a></div></section></div><div class="insight" id="overviewInsight">${overviewInsight(S.games)}</div>`;
+  syncOverviewScoreControls();scheduleLive();
 }
-
-let _activeJobId = null;
-let _pollInterval = null;
-
-async function pollJobStatus(jobId, playerName) {
-  const content = document.getElementById('playerContent');
-  _activeJobId = jobId;
-
-  // Show loading state
-  content.innerHTML = `<div class="player-loading" id="asyncLoading">
-    <div class="async-loading-text">正在后台抓取 ${playerName} 的数据...</div>
-    <div class="async-loading-hint">您可以继续使用其他功能，数据就绪后会自动更新</div>
-  </div>`;
-
-  // Start polling status bar updates
-  startStatusPolling();
-
-  // Poll for job completion
-  const poll = async () => {
-    try {
-      const res = await fetch(`/api/player/job/${jobId}`);
-      const job = await res.json();
-
-      if (job.status === 'completed' && job.data) {
-        // Validate data before rendering
-        const meta = job.data.meta || {};
-        const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-        if (isUrlPattern(meta.name_en)) {
-          content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-            <div style="margin-top:12px;text-align:center;">
-              <button class="search-btn" onclick="searchPlayer()">重新搜索</button>
-            </div>`;
-          stopStatusPolling();
-          _activeJobId = null;
-          return;
-        }
-        playerAData = job.data;
-        document.getElementById('compareBtn').style.display = 'inline-block';
-        renderPlayerProfile(job.data);
-        stopStatusPolling();
-        _activeJobId = null;
-      } else if (job.status === 'failed') {
-        content.innerHTML = `<div class="error-box"><strong>抓取失败</strong>${job.error || '未知错误'}</div>`;
-        stopStatusPolling();
-        _activeJobId = null;
-      } else if (job.status === 'completed' && !job.data) {
-        // Job completed but no data - scrape likely failed silently
-        content.innerHTML = `<div class="error-box"><strong>抓取失败</strong>未能获取到球员数据，请重试。</div>
-          <div style="margin-top:12px;text-align:center;">
-            <button class="search-btn" onclick="searchPlayer()">重新搜索</button>
-          </div>`;
-        stopStatusPolling();
-        _activeJobId = null;
-      }
-      // Otherwise keep polling (queued or scraping)
-    } catch (err) {
-      console.error('Poll error:', err);
-    }
+async function gamesPage(signal){
+  const res=await api(`/api/games/${S.date}`,signal);if(signal.aborted)return;metadata([res]);S.games=res.data.games;
+  const finished=S.games.filter(g=>g.state==='post'),live=S.games.filter(g=>g.state==='in');
+  $('#view').innerHTML=intro('EVERY POSSESSION MATTERS','比赛中心','比赛日期按美国东部时间查询，开赛时间以北京时间展示。',`<button class="btn" data-action="today">今日赛程</button><button class="btn primary" data-action="refresh">${icon('refresh')}刷新</button>`)+metricCards([['当日对决',S.games.length,'场'],['进行中',live.length,'LIVE'],['已结束',finished.length,'FINAL'],['待开赛',S.games.filter(g=>g.state==='pre').length,'UP NEXT']])+`<div class="toolbar"><div class="segmented">${[['all','全部比赛'],['in','进行中'],['pre','待开赛'],['post','已结束'],['saved','我关注的']].map(([v,t])=>`<button data-action="game-filter" data-value="${v}" class="${S.gameFilter===v?'active':''}">${t}</button>`).join('')}</div>${dateTools()}</div><div id="gamesGrid"></div>`;
+  renderGames();scheduleLive();S.exportRows=S.games.map(g=>({比赛日:S.date,客队:g.away?.name,主队:g.home?.name,客队得分:g.state==='pre'?'':g.away?.score,主队得分:g.state==='pre'?'':g.home?.score,状态:g.status,开赛时间:g.date}));S.exportName='games-'+S.date;
+}
+function renderGames(){const rows=S.games.filter(g=>S.gameFilter==='all'||(S.gameFilter==='saved'?S.favorites.some(x=>x.kind==='team'&&[g.home?.id,g.away?.id].includes(x.id)):g.state===S.gameFilter));$('#gamesGrid').innerHTML=rows.length?`<div class="games-grid">${rows.map(scoreCard).join('')}</div>`:empty('暂无符合条件的比赛',S.gameFilter==='saved'?'先在球队页面关注喜欢的球队，再回来查看它们的比赛。':'试试其他筛选条件或比赛日期。');}
+function searchField(slot='player'){return `<div class="search-field">${icon('search')}<input type="search" data-search="${slot}" placeholder="搜索球员中英文名字…" aria-label="${slot==='player'?'搜索球员':'搜索对比球员 '+slot}" autocomplete="off"><span class="shortcut">/</span><div class="search-results" hidden role="region" aria-label="搜索结果"></div></div>`;}
+function playersPage(){
+  $('#view').innerHTML=intro('THE PEOPLE BEHIND THE NUMBERS','球员档案','沿着数据的轨迹，读懂一位球员的生涯。',`<a href="#compare" class="btn primary">${icon('compare')}进入球员对比</a>`)+searchField()+`<div class="section-heading" style="margin-top:32px"><h2>从他们开始 <span>PLAYER SPOTLIGHT</span></h2><span class="count-label">生涯数据 · 常规赛 & 季后赛</span></div><div class="quick-players">${popular.map(p=>`<a class="player-card" href="#player/${p.id}"><div class="player-card-art" data-number="${p.jersey}">${image('https://a.espncdn.com/i/headshots/nba/players/full/'+p.id+'.png',p.name)}</div><div class="player-card-info"><div class="player-name">${p.name}</div><div class="player-en">${p.name_en}</div><span>探索球员档案 ↗</span></div></a>`).join('')}</div><div class="insight"><span class="insight-icon">VS</span><div><h3>让数据，展开一场对话</h3><p>选择任意两位球员，对照生涯表现或所选赛季的场均数据。</p></div><a href="#compare" class="text-link">开始对比 ${icon('arrow')}</a></div>`;
+}
+function saveButton(kind,data){const exists=S.favorites.some(x=>x.kind===kind&&x.id===data.id);return `<button class="icon-btn ${exists?'saved':''}" data-action="save" data-kind="${kind}" data-id="${h(data.id)}" aria-label="${exists?'取消关注':'关注'}${h(data.name)}" aria-pressed="${exists}">${icon('star')}</button>`;}
+function careerRows(player){
+  // A traded season may include team splits and a total row. A chart needs one point per season.
+  const grouped=new Map();for(const row of player.seasons){if(!grouped.has(row.year))grouped.set(row.year,[]);grouped.get(row.year).push(row);}
+  return [...grouped.values()].map(rows=>{
+    const total=rows.find(r=>['0','-1'].includes(r.team.id)||/total|tot/i.test(r.team.abbr));if(total)return total;if(rows.length===1)return rows[0];
+    const gp=rows.reduce((sum,r)=>sum+(r.stats.gp || 0),0),stats={gp};
+    for(const key of ['pts','reb','ast','stl','blk','min'])stats[key]=gp?rows.reduce((sum,r)=>sum+(r.stats[key] || 0)*(r.stats.gp || 0),0)/gp:null;
+    return {...rows[0],stats};
+  }).sort((a,b)=>a.year-b.year);
+}
+function lineChart(player){
+  const rows=careerRows(player).filter(r=>r.stats[S.chart]!=null);if(!rows.length)return empty('暂无赛季曲线','该比赛类型尚无可用数据。');
+  const W=580,H=210,L=32,R=15,T=18,B=28,max=Math.max(5,...rows.map(r=>r.stats[S.chart]))*1.12;
+  const xy=rows.map((r,i)=>[L+i*(W-L-R)/Math.max(1,rows.length-1),H-B-r.stats[S.chart]/max*(H-T-B)]);
+  const points=xy.map(p=>p.join(',')).join(' ');
+  return `<svg class="career-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(metrics[S.chart][0])}逐赛季变化"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a6c778" stop-opacity=".35"/><stop offset="1" stop-color="#a6c778" stop-opacity="0"/></linearGradient></defs>${[0,.25,.5,.75,1].map(n=>`<line class="chart-grid" x1="${L}" x2="${W-R}" y1="${H-B-n*(H-T-B)}" y2="${H-B-n*(H-T-B)}"/><text class="chart-label" x="3" y="${H-B-n*(H-T-B)+3}">${integer(n*max)}</text>`).join('')}<polygon points="${L},${H-B} ${points} ${xy.at(-1)[0]},${H-B}" fill="url(#chartFill)"/><polyline points="${points}" class="chart-path"/>${xy.map(([x,y],i)=>`<circle class="chart-dot" cx="${x}" cy="${y}" r="3"><title>${h(rows[i].season)}：${f(rows[i].stats[S.chart])}</title></circle>${i%Math.max(1,Math.ceil(rows.length/6))===0||i===rows.length-1?`<text class="chart-label" text-anchor="middle" x="${x}" y="${H-5}">${h(rows[i].season)}</text>`:''}`).join('')}</svg>`;
+}
+function statsTable(rows, firstLabel='球员', includeSeason=false){
+  const cols=[['gp','出场'],['min','时间'],['pts','得分'],['reb','篮板'],['ast','助攻'],['stl','抢断'],['blk','盖帽'],['tov','失误'],['fg_pct','投篮%'],['three_pct','三分%'],['ft_pct','罚球%']];
+  return `<div class="table-scroll"><table class="data-table"><thead><tr><th>${firstLabel}</th>${includeSeason?'<th>球队</th>':''}${cols.map(([,v])=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr><td>${includeSeason?h(row.season):`<a href="#player/${h(row.id)}" class="player-name">${h(row.name)}</a><div class="player-en">${h(row.position || '')}${row.starter?' · 首发':''}${row.dnp?' · 未出场':''}</div>`}</td>${includeSeason?`<td>${h(row.team.abbr || 'TOT')}</td>`:''}${cols.map(([key])=>`<td class="${key==='pts'?'highlight':''}">${row.dnp?'—':key==='gp'?integer(row.stats[key]):f(row.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+async function playerPage(signal){
+  const res=await api(`/api/player/${S.id}?type=${S.playerType}`,signal);if(signal.aborted)return;metadata([res]);const p=S.data=res.data;
+  $('#view').innerHTML=intro('PLAYER INTELLIGENCE','球员档案','从第一场比赛，到每一个生涯里程碑。',exportButton())+`<section class="player-hero"><div class="player-hero-copy"><div class="eyebrow">${h(p.position)} / #${h(p.jersey)} / ${h(p.team?.name || 'NBA')}</div><h1>${h(p.name)}</h1><div class="english-name">${h(p.name_en)}</div><div class="player-bio"><span>${h(p.age || '—')} 岁</span><span>${h(p.height)}</span><span>${h(p.weight)}</span></div><div class="hero-actions">${saveButton('player',p)}<button class="btn lime" data-action="compare-player" data-id="${h(p.id)}">${icon('compare')}加入对比</button></div></div><span class="player-jersey">${h(p.jersey)}</span>${image(p.image,p.name,'player-portrait')}</section><div class="toolbar"><div class="segmented">${[['regular','常规赛'],['playoffs','季后赛']].map(([v,t])=>`<button data-action="player-type" data-value="${v}" class="${S.playerType===v?'active':''}">${t}</button>`).join('')}</div><span class="count-label">${S.playerType==='regular'?'常规赛':'季后赛'} · 生涯场均数据</span></div>`+metricCards([['场均得分',f(p.career.pts),'PPG','生涯总得分 '+integer(p.career_totals.pts)],['场均篮板',f(p.career.reb),'RPG','生涯总篮板 '+integer(p.career_totals.reb)],['场均助攻',f(p.career.ast),'APG','生涯总助攻 '+integer(p.career_totals.ast)],['生涯出场',integer(p.career.gp),'GAMES','投篮命中率 '+pct(p.career.fg_pct)]])+`<div class="player-layout"><section class="panel chart-panel"><div class="chart-top"><h2>赛季轨迹</h2><div class="mini-tabs">${['pts','reb','ast'].map(m=>`<button data-action="chart" data-value="${m}" class="${S.chart===m?'active':''}">${metrics[m][0]}</button>`).join('')}</div></div><div id="careerChart">${lineChart(p)}</div></section><section class="panel"><div class="panel-heading"><h2>生涯荣誉</h2><span class="eyebrow">CAREER HONORS</span></div><div class="awards-list">${p.awards.slice(0,6).map(a=>`<div class="award" title="${h(a.seasons.join('、'))}"><strong>${h(a.count)}</strong>${h(a.name)}</div>`).join('') || '<p class="subtitle">数据源尚未提供荣誉信息。</p>'}</div><p class="awards-note">荣誉为整个生涯范围；悬停查看对应年份。</p></section></div><section class="panel"><div class="panel-heading"><h2>逐赛季表现</h2><span class="eyebrow">SEASON BY SEASON · 场均</span></div>${p.seasons.length?statsTable([...p.seasons].reverse(),'赛季',true):empty('暂无该类型的比赛记录','可以切换常规赛或季后赛查看。')}</section>${p.advanced.length?`<div class="insight"><span class="insight-icon">+</span><div><h3>更多生涯数据</h3><p>${p.advanced.map(a=>h(a.label)+' '+h(a.value)).join('　·　')}</p></div></div>`:''}`;
+  S.exportRows=p.seasons.map(r=>({赛季:r.season,球队:r.team.abbr,...r.stats}));S.exportName='player-'+p.id+'-'+S.playerType;
+}
+async function standingsPage(signal){
+  const res=await api(`/api/standings?season=${S.season}`,signal);if(signal.aborted)return;metadata([res]);S.data=res.data;
+  $('#view').innerHTML=intro('THE LEAGUE LANDSCAPE','球队与排名','漫长赛季的每一步，都写在排名里。',exportButton())+`<div class="team-picker">${S.teams.map(t=>`<a class="team-chip" href="#team/${h(t.id)}">${image(t.logo)}${h(t.name)}</a>`).join('')}</div><div class="toolbar"><div class="segmented">${[0,1].map(i=>`<button data-action="conference" data-value="${i}" class="${S.conference===i?'active':''}">${i===0?'东部联盟':'西部联盟'}</button>`).join('')}</div><span class="count-label">${seasonName(S.season)} 常规赛 · 点击表头排序</span></div><div id="standingTable"></div><div class="standing-legend"><span><i></i>1–6 直接晋级区</span><span><i></i>7–10 附加赛区</span><span>赛季结束前，排名持续变化</span></div>`;
+  renderStandings();
+}
+function renderStandings(sort='pct'){
+  const original=S.data.conferences[S.conference]?.rows || [],rows=[...original].sort((a,b)=>(b[sort] ?? -Infinity)-(a[sort] ?? -Infinity));
+  $('#standingTable').innerHTML=rows.length?`<section class="panel"><div class="table-scroll"><table class="data-table"><thead><tr><th>排名 / 球队</th>${[['wins','胜'],['losses','负'],['pct','胜率'],['diff','净胜分'],['ppg','场均得分'],['oppg','场均失分']].map(([k,t])=>`<th><button data-action="standing-sort" data-value="${k}">${t} ${sort===k?'↓':''}</button></th>`).join('')}<th>胜差</th><th>近十场</th><th>走势</th><th>关注</th></tr></thead><tbody>${rows.map(r=>{const rank=original.indexOf(r)+1;return `<tr><td><div class="team-cell"><span class="rank-cell ${rank<=6?'playoff':''}">${String(rank).padStart(2,'0')}</span>${image(r.team.logo)}<a href="#team/${h(r.team.id)}">${h(r.team.name)}<div class="player-en">${h(r.team.name_en)}</div></a></div></td><td>${integer(r.wins)}</td><td>${integer(r.losses)}</td><td class="highlight">${pct(r.pct==null?null:r.pct*100)}</td><td class="${r.diff>=0?'positive':'negative'}">${r.diff>0?'+':''}${f(r.diff)}</td><td>${f(r.ppg)}</td><td>${f(r.oppg)}</td><td>${h(r.gb)}</td><td>${h(r.last10)}</td><td class="${r.streak.startsWith('W')?'positive':'negative'}">${h(r.streak)}</td><td>${saveButton('team',r.team)}</td></tr>`;}).join('')}</tbody></table></div></section>`:empty('排名尚未发布','可以选择已完成的赛季查看联盟格局。');
+  S.exportRows=rows.map(r=>({排名:original.indexOf(r)+1,球队:r.team.name,胜:r.wins,负:r.losses,胜率:r.pct,场均得分:r.ppg,场均失分:r.oppg,净胜分:r.diff}));S.exportName='standings-'+S.season;
+}
+async function teamPage(signal){
+  const res=await api(`/api/team/${S.id}?season=${S.season}`,signal);if(signal.aborted)return;metadata([res]);const t=S.data=res.data,s=t.stats;
+  $('#view').innerHTML=intro('ONE TEAM. ONE IDENTITY.','球队档案',`${seasonName(S.season)} 赛季阵容与表现`,exportButton())+`<div class="team-picker">${S.teams.map(x=>`<a class="team-chip ${x.id===t.id?'active':''}" href="#team/${h(x.id)}">${image(x.logo)}${h(x.name)}</a>`).join('')}</div><div class="team-banner">${image(t.logo,t.name)}<div><div class="eyebrow">TEAM PROFILE / ${h(t.abbr)}</div><h1>${h(t.name)}</h1><p>${h(t.name_en)} · ${seasonName(S.season)}</p></div>${saveButton('team',t)}</div>`+metricCards([['场均得分',f(s.pts),'PPG'],['场均篮板',f(s.reb),'RPG'],['场均助攻',f(s.ast),'APG'],['投篮命中率',pct(s.fg_pct),'FG%']])+`<section class="panel"><div class="panel-heading"><h2>${h(t.roster_label || "赛季阵容")}</h2><span class="eyebrow">${t.roster.length} PLAYERS · 场均</span></div>${t.roster.length?statsTable(t.roster):empty('所选赛季阵容暂不可用','请切换赛季或稍后重试。')}</section><p class="source-caption">${h(t.roster_note)}阵容不是任意历史时点的实时快照。</p><div class="insight"><span class="insight-icon">3PT</span><div><h3>投篮与防守</h3><p>三分命中率 ${pct(s.three_pct)}　·　罚球命中率 ${pct(s.ft_pct)}　·　场均抢断 ${f(s.stl)}　·　场均盖帽 ${f(s.blk)}　·　场均失误 ${f(s.tov)}</p></div></div>`;
+  S.exportRows=t.roster.map(p=>({球员:p.name,英文名:p.name_en,位置:p.position,...p.stats}));S.exportName='roster-'+t.abbr+'-'+S.season;
+}
+async function leadersPage(signal){
+  const res=await api(`/api/leaders?season=${S.season}&metric=${S.metric}`,signal);if(signal.aborted)return;metadata([res]);S.data=res.data;const players=res.data.players,metric=metrics[S.metric];
+  $('#view').innerHTML=intro('LET THE NUMBERS SPEAK','数据风向标','找到这个赛季，最值得关注的名字。',exportButton())+`<div class="toolbar"><div class="segmented">${Object.entries(metrics).map(([k,[label]])=>`<button data-action="metric" data-value="${k}" class="${S.metric===k?'active':''}">${label}榜</button>`).join('')}</div><span class="count-label">${seasonName(S.season)} 常规赛</span></div>${players.length?`<div class="leader-podium">${players.slice(0,3).map((p,i)=>`<a class="podium-card" href="#player/${h(p.id)}"><span class="eyebrow">${metric[1]} LEADER</span><span class="podium-rank">0${i+1}</span><h3>${h(p.name)}</h3><div class="player-en">${h(p.name_en)}</div><div class="podium-value">${f(p.value)}<small>${metric[1]}</small></div>${image(p.image)}</a>`).join('')}</div><section class="panel"><div class="panel-heading"><h2>${metric[0]}榜 TOP ${players.length}</h2><span class="eyebrow">THE LEAGUE'S BEST</span></div>${leaderRows(players)}<div class="panel-foot"><span>排名、出场资格与统计范围采用数据源口径。</span><span>ESPN</span></div></section>`:empty('本赛季榜单尚未就绪','赛季初可能还没有符合统计资格的球员，可切换上一赛季查看。')}`;
+  S.exportRows=players.map((p,i)=>({排名:i+1,球员:p.name,英文名:p.name_en,[metric[1]]:p.value}));S.exportName='leaders-'+S.metric+'-'+S.season;
+}
+function comparisonStats(p){if(S.compareMode==='career')return p.career;return careerRows(p).find(r=>r.year===S.season)?.stats || {};}
+function radar(players){
+  const dimensions=[['pts','得分',50],['reb','篮板',20],['ast','助攻',15],['stl','抢断',4],['blk','盖帽',5],['fg_pct','投篮%',100]],cx=170,cy=145,r=100;
+  const point=(i,ratio)=>[cx+Math.sin(i*Math.PI/3)*r*ratio,cy-Math.cos(i*Math.PI/3)*r*ratio];
+  const polygon=ratio=>dimensions.map((_,i)=>point(i,ratio).join(',')).join(' ');
+  return `<svg class="radar" viewBox="0 0 340 300" role="img" aria-label="六项数据雷达对比">${[.25,.5,.75,1].map(n=>`<polygon points="${polygon(n)}" fill="${n===1?'#f5f7ee':'none'}" stroke="#dce4cf" stroke-width="1"/>`).reverse().join('')}${dimensions.map(([,label],i)=>{const[x,y]=point(i,1.25),[px,py]=point(i,1);return `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="#e1e7d8"/><text x="${x}" y="${y+4}" text-anchor="middle" class="chart-label">${label}</text>`;}).join('')}${players.map((p,index)=>{const stats=comparisonStats(p);return `<polygon points="${dimensions.map(([key,,max],i)=>point(i,Math.min(1,(stats[key] || 0)/max)).join(',')).join(' ')}" stroke="${index?'#e69b67':'#729e3e'}" fill="${index?'#e69b6725':'#729e3e30'}" stroke-width="2"/>`;}).join('')}</svg>`;
+}
+async function comparePage(signal){
+  const results=await Promise.all(S.compareIds.map(id=>id?api(`/api/player/${id}?type=regular`,signal):null));if(signal.aborted)return;metadata(results);S.compare=results.map(r=>r?.data);
+  renderCompare();
+}
+function renderCompare(){
+  $('#view').innerHTML=intro('GREATNESS, SIDE BY SIDE','球员对比','两位球员，同一个尺度。让表现自己说话。',exportButton())+`<div class="compare-slots">${S.compare.map((p,i)=>`<section class="compare-slot"><div class="eyebrow">PLAYER ${i?'B / CHALLENGER':'A / THE BENCHMARK'}</div>${searchField(String(i))}${p?`<div class="compare-identity">${image(p.image)}<div><a href="#player/${h(p.id)}"><h3>${h(p.name)}</h3></a><p>${h(p.name_en)} · ${h(p.position)}</p></div></div>`:'<p class="subtitle">搜索并选择一位球员。</p>'}</section>`).join('')}</div><div class="toolbar"><div class="segmented">${[['career','生涯场均'],['season',seasonName(S.season)+' 赛季']].map(([v,t])=>`<button data-action="compare-mode" data-value="${v}" class="${S.compareMode===v?'active':''}">${t}</button>`).join('')}</div><span class="count-label">常规赛 · ${S.compareMode==='career'?'生涯范围不受顶部赛季影响':'所选赛季汇总'}</span></div><div id="compareBody"></div>`;
+  const [a,b]=S.compare;if(!a||!b){$('#compareBody').innerHTML=empty('为这场对话，选好两位主角','使用上方搜索框选择球员。');return;}
+  const sa=comparisonStats(a),sb=comparisonStats(b);
+  if(S.compareMode==='season'&&(!Object.keys(sa).length||!Object.keys(sb).length)){$('#compareBody').innerHTML=empty('所选赛季数据不完整','其中一位球员没有该赛季数据，请切换赛季或使用生涯场均。');return;}
+  const cols=[['pts','场均得分'],['reb','场均篮板'],['ast','场均助攻'],['stl','场均抢断'],['blk','场均盖帽'],['fg_pct','投篮命中率'],['three_pct','三分命中率'],['ft_pct','罚球命中率']];
+  $('#compareBody').innerHTML=`<div class="compare-content"><section class="panel panel-body">${radar([a,b])}<div class="compare-legend"><span><i></i>${h(a.name)}</span><span><i></i>${h(b.name)}</span></div><p class="source-caption">固定量程：得分50 / 篮板20 / 助攻15 / 抢断4 / 盖帽5 / 投篮100%。缺失维度不构成评价。</p></section><section class="panel">${cols.map(([key,label])=>{const av=sa[key],bv=sb[key],max=Math.max(av || 0,bv || 0,1);return `<div class="comparison-row"><div class="comparison-val ${av!=null&&bv!=null&&av>bv?'win':''}">${f(av)}${key.endsWith('pct')&&av!=null?'%':''}<div class="comparison-bar"><i style="width:${(av || 0)/max*100}%"></i></div></div><span class="comparison-label">${label}</span><div class="comparison-val ${av!=null&&bv!=null&&bv>av?'win':''}">${f(bv)}${key.endsWith('pct')&&bv!=null?'%':''}<div class="comparison-bar"><i style="width:${(bv || 0)/max*100}%"></i></div></div></div>`;}).join('')}</section></div>`;
+  S.exportRows=cols.map(([key,label])=>({指标:label,[a.name]:sa[key],[b.name]:sb[key]}));S.exportName='compare-'+a.id+'-'+b.id;
+}
+async function savedPage(signal){
+  const res=await api(`/api/games/${S.date}`,signal);if(signal.aborted)return;metadata([res]);const watched=res.data.games.filter(g=>S.favorites.some(x=>x.kind==='team'&&[g.home?.id,g.away?.id].includes(x.id)));
+  $('#view').innerHTML=intro('THIS IS YOUR HOME COURT','我的主场','把热爱留在这里，关注球队与球员。')+`<div class="saved-intro">${icon('star')}<div><h2>你的篮球，自成主场。</h2><p>关注清单保存在当前浏览器，无需登录。已关注 ${S.favorites.length} 个球队与球员。</p></div></div>${S.favorites.length?`<div class="follow-grid">${S.favorites.map(p=>`<article class="follow-card">${image(p.image)}<div><a href="#${p.kind}/${h(p.id)}">${h(p.name)}</a><p>${p.kind==='team'?'球队档案':'球员生涯'} ↗</p></div>${saveButton(p.kind,p)}</article>`).join('')}</div>`:empty('主场，等你来定义','在球队排名或球员档案中点击星标，即可加入关注。','<a href="#teams" class="btn primary">发现喜欢的球队 ↗</a>')}<div class="section-heading"><h2>关注球队的比赛</h2>${dateTools()}</div>${watched.length?`<div class="games-grid">${watched.map(scoreCard).join('')}</div>`:empty('这个比赛日，关注球队暂无赛程','切换日期查看其他比赛日，或再关注几支球队。')}`;
+}
+function dialogHeader(){return `<div class="dialog-top"><span class="eyebrow">GAME INTELLIGENCE / 比赛分析</span><div class="dialog-actions"><button class="icon-btn" data-action="game-refresh" aria-label="刷新比赛分析">${icon('refresh')}</button><button class="icon-btn" data-action="close-dialog" aria-label="关闭比赛详情">${icon('close')}</button></div></div>`;}
+function gameMatchMarkup(g){
+  const quarters=Math.max(g.home?.quarters.length || 0,g.away?.quarters.length || 0);
+  return `<div class="feature-top"><span>${h(beijingTime(g.date))} · 北京时间</span>${badge(g)}</div>${featureMatch(g)}${quarters?`<table class="quarter-table"><thead><tr><th>球队</th>${Array.from({length:quarters},(_,i)=>`<th>${i<4?'Q'+(i+1):'OT'+(i-3)}</th>`).join('')}<th>总分</th></tr></thead><tbody>${[g.away,g.home].map(t=>`<tr><td>${h(t.name)}</td>${Array.from({length:quarters},(_,i)=>`<td>${integer(t.quarters[i])}</td>`).join('')}<td>${integer(t.score)}</td></tr>`).join('')}</tbody></table>`:''}`;
+}
+function gameStatsMarkup(g){
+  const stats=g.team_stats || [],box=g.boxscore || [];
+  const sides=[g.away,g.home].map(t=>stats.find(x=>x.team.id===t?.id)?.stats || {});
+  const bars=[['totalRebounds','篮板'],['assists','助攻'],['turnovers','失误']].map(([key,label])=>{const a=parseFloat(sides[0][key])||0,b=parseFloat(sides[1][key])||0;return `<div><div class="stat-bar-head"><b>${h(sides[0][key] || '—')}</b><span>${label}</span><b>${h(sides[1][key] || '—')}</b></div><div class="dual-bar"><i style="width:${a+b?a/(a+b)*100:50}%"></i><i style="width:${a+b?b/(a+b)*100:50}%"></i></div></div>`;}).join('');
+  return `${stats.length?`<div class="stat-bars">${bars}</div>`:''}${box.length?box.map(group=>`<section class="panel" style="margin-bottom:18px"><div class="panel-heading"><h2>${h(group.team.name)} · 技术统计</h2><button class="text-link" data-action="export-box" data-id="${h(group.team.id)}">${icon('download')}导出</button></div>${boxTable(group.players)}</section>`).join(''):empty(g.state==='pre'?'静候开场':'技术统计暂未发布','完整比赛数据将在数据源更新后显示。')}`;
+}
+function renderGameDialog(res){
+  const g=res.data,dialog=$('#gameDialog'),scroll=dialog.scrollTop;
+  const focused=document.activeElement,focusHref=focused?.getAttribute('href'),focusAction=focused?.dataset.action,focusId=focused?.dataset.id;
+  if(!$('#dialogMatch'))$('#gameDialogBody').innerHTML='<div class="dialog-match" id="dialogMatch" role="status" aria-live="polite"></div><p class="dialog-live-status" id="dialogLiveStatus" role="status"></p><div id="dialogStats"></div><section class="plays" id="dialogPlays"></section><p class="source-caption" id="dialogSource"></p>';
+  const plays=g.plays || [];
+  const regions={
+    '#dialogMatch':gameMatchMarkup(g),
+    '#dialogStats':gameStatsMarkup(g),
+    '#dialogPlays':plays.length?`<div class="section-heading"><h2>最后时刻 <span>RECENT POSSESSIONS</span></h2></div>${[...plays].reverse().slice(0,6).map(p=>`<div class="play-item"><span>${h(periodLabel(p.period))} · ${h(p.clock)}</span><p>${h(p.text)}</p></div>`).join('')}`:'',
+    '#dialogSource':`数据来自 ESPN · 更新于 ${h(new Date(res.meta.updated_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}))}（北京时间）`,
   };
-
-  // Initial poll
-  await poll();
-
-  // Set up interval if still active
-  if (_activeJobId === jobId) {
-    _pollInterval = setInterval(poll, 1500);
+  for(const [selector,html] of Object.entries(regions)){const node=$(selector);if(dialogMarkup.get(node)!==html){node.innerHTML=html;dialogMarkup.set(node,html);}}
+  $('#dialogLiveStatus').textContent=res.meta.stale?'数据源暂不可用，正在展示缓存，比分与计时可能滞后。':g.state==='post'?'比赛已结束':g.state==='in'?'每 10 秒同步比分与计时 · 计时以赛场实际数据为准':'等待开赛 · 每 30 秒同步比赛状态';
+  if(focused&&!focused.isConnected){
+    const target=[...$('#gameDialogBody').querySelectorAll('a,button')].find(el=>focusHref?el.getAttribute('href')===focusHref:focusAction&&el.dataset.action===focusAction&&el.dataset.id===focusId);
+    target?.focus({preventScroll:true});
   }
+  dialog.scrollTop=scroll;
+  S.dialogGame=g;
 }
-
-function startStatusPolling() {
-  // Poll for all jobs to update the status bar
-  if (_pollInterval) return;
-  updateAsyncStatusBar();
-  _pollInterval = setInterval(updateAsyncStatusBar, 2000);
+async function openGame(id){
+  S.dialogGameId=id;S.dialogGame=null;
+  const dialog=$('#gameDialog');if(!dialog.open)dialog.showModal();
+  $('#gameDialogContent').innerHTML=dialogHeader()+'<div class="dialog-body" id="gameDialogBody"><div class="loading-detail"><span class="loader"></span><p>正在读取比赛技术统计…</p></div></div>';
+  await refreshGameDialog();
 }
-
-function stopStatusPolling() {
-  if (_pollInterval) {
-    clearInterval(_pollInterval);
-    _pollInterval = null;
-  }
-  // Hide status bar if no active jobs
-  checkAndHideStatusBar();
-}
-
-async function updateAsyncStatusBar() {
-  try {
-    const res = await fetch('/api/player/jobs');
-    const data = await res.json();
-
-    if (!data.jobs || data.jobs.length === 0) {
-      hideStatusBar();
-      return;
+async function refreshGameDialog(){
+  const dialog=$('#gameDialog');if(!dialog.open||!S.dialogGameId)return;
+  clearTimeout(dialogTimer);dialogController?.abort();
+  const controller=dialogController=new AbortController(),signal=controller.signal,id=S.dialogGameId;
+  const refresh=$('[data-action="game-refresh"]');if(refresh)refresh.disabled=true;
+  try{
+    const res=await api('/api/game/'+encodeURIComponent(id),signal);
+    if(signal.aborted||!dialog.open||S.dialogGameId!==id)return;
+    renderGameDialog(res);
+  }catch(error){
+    if(signal.aborted||!dialog.open)return;
+    if(S.dialogGame)$('#dialogLiveStatus').textContent='同步失败，将自动重试。当前显示上次取得的比分与计时。';
+    else $('#gameDialogBody').innerHTML=empty('比赛详情暂不可用',error.message,`<button class="btn primary" data-action="game-refresh">重新加载比赛分析</button>`);
+  }finally{
+    if(dialogController===controller){
+      if(refresh?.isConnected)refresh.disabled=false;
+      if(!signal.aborted&&dialog.open&&!document.hidden&&S.dialogGame?.state!=='post')dialogTimer=setTimeout(refreshGameDialog,S.dialogGame?.state==='pre'?30000:10000);
     }
+  }
+}
+function stopGameDialogRefresh(){clearTimeout(dialogTimer);dialogController?.abort();}
 
-    // Check if any job is active
-    const activeJobs = data.jobs.filter(j => j.status === 'queued' || j.status === 'scraping');
-    if (activeJobs.length === 0) {
-      hideStatusBar();
-      return;
+function boxTable(players){const cols=[['min','时间'],['pts','得分'],['reb','篮板'],['ast','助攻'],['stl','抢断'],['blk','盖帽'],['tov','失误'],['pm','正负值']];return `<div class="table-scroll"><table class="data-table"><thead><tr><th>球员</th>${cols.map(([,label])=>`<th>${label}</th>`).join('')}<th>投篮</th><th>三分</th><th>罚球</th></tr></thead><tbody>${players.map(p=>`<tr><td><a href="#player/${h(p.id)}" class="player-name">${h(p.name)}</a><div class="player-en">${h(p.position)} ${p.dnp?'· 未出场':p.starter?'· 首发':''}</div></td>${cols.map(([key])=>`<td class="${key==='pts'?'highlight':''}">${p.dnp?'—':integer(p.stats[key])}</td>`).join('')}${['fg','three','ft'].map(k=>`<td>${p.dnp?'—':integer(p.stats[k+'m'])+'–'+integer(p.stats[k+'a'])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+function exportCSV(rows,name){
+  if(!rows.length){toast('暂无可导出的数据');return;}
+  const keys=[...new Set(rows.flatMap(Object.keys))],cell=v=>'"'+String(v??'').replace(/^[=+@\t\r]/,"'").replaceAll('"','""')+'"';
+  const csv='\uFEFF'+[keys.map(cell).join(','),...rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('数据已导出');
+}
+function save(kind,id){
+  const index=S.favorites.findIndex(x=>x.kind===kind&&x.id===id);
+  if(index>=0){S.favorites.splice(index,1);toast('已取消关注');}
+  else{
+    const p=kind==='team'?S.teams.find(x=>x.id===id):(S.data?.id===id?S.data:S.compare.find(x=>x?.id===id));
+    if(!p){toast('请先打开该档案再关注');return;}
+    S.favorites.push({kind,id,name:p.name,image:kind==='team'?p.logo:p.image});toast('已加入我的主场');
+  }
+  try{localStorage.setItem('arena:favorites',JSON.stringify(S.favorites));}catch{toast('当前浏览器无法持久保存，关注仅本次有效');}
+  updateSavedCount();
+  document.querySelectorAll('[data-action="save"]').forEach(el=>{const exists=S.favorites.some(x=>x.kind===el.dataset.kind&&x.id===el.dataset.id);el.classList.toggle('saved',exists);el.setAttribute('aria-pressed',String(exists));el.setAttribute('aria-label',exists?'取消关注':'关注');});
+  if(S.route==='saved')renderPage();
+}
+function updateSavedCount(){$('#savedCount').textContent=S.favorites.length;}
+function scheduleLive(){clearTimeout(refreshTimer);if(!document.hidden&&S.date===S.config.date&&S.games.some(g=>g.state!=='post'))refreshTimer=setTimeout(()=>S.route==='overview'?updateOverviewGames(true):renderPage(true),S.games.some(g=>g.state==='in')?30000:60000);}
+function writeURL(){const url=new URL(location.href);url.searchParams.set('date',S.date);url.searchParams.set('season',S.season);history.replaceState(null,'',url);}
+function dateChanged(landing='first'){
+  writeURL();
+  document.querySelectorAll('[data-input="date"]').forEach(input=>input.value=dateISO(S.date));
+  if(S.route==='overview'&&$('#overviewScores'))updateOverviewGames(false,landing);
+  else renderPage();
+}
+function shiftDate(offset,landing='first'){const date=new Date(dateISO(S.date)+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+offset);S.date=date.toISOString().slice(0,10).replaceAll('-','');dateChanged(landing);}
+async function updateOverviewGames(quiet=false,landing=null){
+  const scores=$('#overviewScores');
+  if(!scores)return;
+  clearTimeout(refreshTimer);
+  overviewDateController?.abort();
+  const controller=overviewDateController=new AbortController();
+  const signal=AbortSignal.any([controller.signal,viewController.signal]);
+  const date=S.date;
+  scores.querySelector('.score-loading')?.remove();
+  scores.setAttribute('aria-busy','true');
+  syncOverviewScoreControls();
+  scores.classList.toggle('is-updating',!quiet);
+  if(!quiet)scores.insertAdjacentHTML('beforeend','<div class="score-loading" role="status"><span class="loader"></span>正在加载这个比赛日…</div>');
+  try{
+    const res=await api(`/api/games/${date}`,signal);
+    if(signal.aborted||S.date!==date||!scores.isConnected)return;
+    S.games=res.data.games;
+    if(landing==='last')S.scorePage=Math.max(0,Math.ceil(S.games.length/scorePageSize)-1);
+    else if(landing==='first'||S.scoreDate!==date)S.scorePage=0;
+    S.scoreDate=date;
+    metadata([res]);
+    scores.innerHTML=overviewScores(S.games);
+    $('#overviewBrief').innerHTML=overviewBrief(S.games);
+    $('#overviewFeature').innerHTML=overviewFeature(S.games);
+    $('#overviewInsight').innerHTML=overviewInsight(S.games);
+    scheduleLive();
+  }catch(error){
+    if(signal.aborted||!scores.isConnected)return;
+    scores.innerHTML=empty('这个比赛日暂时无法加载',error.message,'<button class="btn primary" data-action="overview-retry">重新加载比赛</button>');
+  }finally{
+    if(overviewDateController===controller){
+      scores.setAttribute('aria-busy','false');
+      scores.classList.remove('is-updating');
+      scores.querySelector('.score-loading')?.remove();
+      syncOverviewScoreControls();
     }
-
-    // Show status bar
-    const bar = document.getElementById('asyncStatusBar');
-    if (bar) bar.style.display = 'block';
-
-    // Update summary
-    const summary = document.getElementById('asyncSummaryText');
-    if (summary) {
-      if (activeJobs.length === 1) {
-        const job = activeJobs[0];
-        const statusPart = job.status === 'scraping'
-          ? (job.stage_message || '抓取中') + (job.estimated_remaining ? ` | 约${job.estimated_remaining}秒` : '')
-          : '排队中';
-        summary.textContent = `${job.player_name}: ${statusPart}`;
-      } else {
-        summary.textContent = `${activeJobs[0].player_name} 等${activeJobs.length}个任务`;
-      }
-    }
-
-    // Update job list
-    const list = document.getElementById('asyncJobList');
-    if (list) {
-      list.innerHTML = data.jobs.slice(0, 10).map(job => {
-        const icon = job.status === 'completed' ? '&#10003;' :
-                     job.status === 'failed' ? '&#10007;' :
-                     job.status === 'scraping' ? '&#8635;' : '&#9711;';
-        const iconClass = job.status;
-
-        // Build detailed status text
-        let statusText = '';
-        if (job.status === 'completed') {
-          statusText = '已完成';
-        } else if (job.status === 'failed') {
-          statusText = job.error || '失败';
-        } else if (job.status === 'scraping') {
-          // Show stage message and estimated time
-          const stageText = job.stage_message || `抓取中 ${job.progress}%`;
-          const etaText = job.estimated_remaining ? `预计剩余 ${job.estimated_remaining}秒` : '';
-          statusText = `${stageText}${etaText ? ' | ' + etaText : ''}`;
-        } else {
-          statusText = '排队中';
-        }
-
-        const timeText = formatJobTime(job);
-
-        return `<div class="async-job-item">
-          <span class="async-job-icon ${iconClass}">${icon}</span>
-          <div class="async-job-info">
-            <div class="async-job-name">${job.player_name}</div>
-            <div class="async-job-status">${statusText}</div>
-          </div>
-          ${job.status === 'scraping' ? `<div class="async-job-progress"><div class="async-job-progress-bar" style="width:${job.progress}%"></div></div>` : ''}
-          <div class="async-job-time">${timeText}</div>
-        </div>`;
-      }).join('');
-    }
-  } catch (err) {
-    console.error('Failed to update async status:', err);
   }
 }
-
-function formatJobTime(job) {
-  if (job.completed_at) {
-    return '刚刚';
-  }
-  if (job.started_at) {
-    const secs = Math.floor((Date.now() / 1000) - job.started_at);
-    if (secs < 60) return `${secs}秒`;
-    return `${Math.floor(secs / 60)}分`;
-  }
-  const secs = Math.floor((Date.now() / 1000) - job.created_at);
-  if (secs < 60) return `等待中`;
-  return `等待${Math.floor(secs / 60)}分`;
+async function renderPage(quiet=false){
+  overviewDateController?.abort();
+  viewController?.abort();viewController=new AbortController();const signal=viewController.signal;clearTimeout(refreshTimer);
+  for(const entry of searches.values()){clearTimeout(entry.timer);entry.controller?.abort();}searches.clear();
+  const [route='overview',id,...rest]=location.hash.slice(1).split('/');S.route=labels[route]?route:'overview';S.id=id || '';
+  if(S.route==='compare'&&/^\d+$/.test(id || '')&&/^\d+$/.test(rest[0] || ''))S.compareIds=[id,rest[0]];
+  document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===(S.route==='player'?'players':S.route==='team'?'teams':S.route);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  $('#routeLabel').textContent=labels[S.route];document.title=labels[S.route]+' · NBA Arena';notice('');S.exportRows=[];
+  if(!quiet)$('#view').innerHTML='<div class="skeleton-grid" aria-label="正在加载"><div class="skeleton hero-skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>';
+  $('#view').setAttribute('aria-busy','true');
+  const views={overview,games:gamesPage,players:playersPage,player:playerPage,teams:standingsPage,team:teamPage,leaders:leadersPage,compare:comparePage,saved:savedPage};
+  try{await views[S.route](signal);if(signal.aborted)return;$('#view').classList.remove('view-enter');requestAnimationFrame(()=>$('#view').classList.add('view-enter'));}
+  catch(error){if(signal.aborted)return;$('#view').innerHTML=retry(error);$('#connectionText').textContent='连接暂不可用';}
+  finally{if(!signal.aborted)$('#view').setAttribute('aria-busy','false');}
 }
-
-function checkAndHideStatusBar() {
-  // Check if there are still active jobs after a delay
-  setTimeout(async () => {
-    try {
-      const res = await fetch('/api/player/jobs');
-      const data = await res.json();
-      const activeJobs = data.jobs.filter(j => j.status === 'queued' || j.status === 'scraping');
-      if (activeJobs.length === 0) {
-        hideStatusBar();
-      }
-    } catch (err) {}
-  }, 1000);
+async function searchInput(input){
+  const key=input.dataset.search,previous=searches.get(key);clearTimeout(previous?.timer);previous?.controller?.abort();const entry={controller:new AbortController(),timer:null};searches.set(key,entry);
+  const results=$('.search-results',input.parentElement),query=input.value.trim();if(!query){results.hidden=true;return;}
+  entry.timer=setTimeout(async()=>{
+    results.hidden=false;results.innerHTML='<div class="search-result"><span class="subtitle">正在寻找球员…</span></div>';
+    try{const res=await api('/api/player/search?q='+encodeURIComponent(query),entry.controller.signal);if(entry.controller.signal.aborted||!input.isConnected)return;
+      results.innerHTML=res.data.length?res.data.map(p=>`<button class="search-result" data-action="search-select" data-slot="${h(key)}" data-id="${h(p.id)}">${image(p.image)}<span class="player-name">${h(p.name)}<span class="player-en" style="display:block">${h(p.name_en)}</span></span><small>${h(p.position)}</small></button>`).join(''):'<div class="search-result"><span class="subtitle">没有找到球员，试试完整英文名。</span></div>';
+    }catch(error){if(!entry.controller.signal.aborted)results.innerHTML=`<div class="search-result"><span class="subtitle">${h(error.message)}</span></div>`;}
+  },300);
 }
-
-function hideStatusBar() {
-  const bar = document.getElementById('asyncStatusBar');
-  if (bar) bar.style.display = 'none';
-}
-
-function toggleAsyncDetails() {
-  const details = document.getElementById('asyncStatusDetails');
-  const icon = document.getElementById('asyncToggleIcon');
-  if (details) {
-    const isHidden = details.style.display === 'none';
-    details.style.display = isHidden ? 'block' : 'none';
-    if (icon) icon.innerHTML = isHidden ? '&#9650;' : '&#9660;';
-  }
-}
-
-function renderPlayerProfile(data) {
-  const meta = data.meta || {};
-
-  // Validate - if name looks like a URL, data is corrupted
-  const isUrlPattern = (name) => !name || name.includes('www.') || name.includes('.com') || name.includes('basketball-reference');
-  if (isUrlPattern(meta.name_en)) {
-    const content = document.getElementById('playerContent');
-    if (content) {
-      content.innerHTML = `<div class="error-box"><strong>数据加载失败</strong>球员信息格式错误，请尝试刷新页面后重试。</div>
-        <div style="margin-top:12px;text-align:center;">
-          <button class="search-btn" onclick="searchPlayer()">重新搜索</button>
-        </div>`;
-    }
-    return;
-  }
-
-  const perGame = data.per_game || [];
-  const careerTotals = data.career_totals || {};
-  const awards = data.awards || [];
-
-  const nameCn = getCnName(meta.name_en || '');
-  const initials = getInitials(meta.name_en || '');
-
-  let awardsHtml = '';
-  if (awards.length > 0) {
-    // Group awards by season
-    const bySeason = {};
-    awards.forEach(a => {
-      const season = a.season || 'Unknown';
-      if (!bySeason[season]) bySeason[season] = [];
-      bySeason[season].push(a);
-    });
-
-    // Sort seasons descending
-    const seasons = Object.keys(bySeason).sort((a, b) => b.localeCompare(a));
-
-    awardsHtml = seasons.map(season => {
-      const seasonAwards = bySeason[season];
-      // Deduplicate within season
-      const seen = new Set();
-      const unique = seasonAwards.filter(a => {
-        if (seen.has(a.award)) return false;
-        seen.add(a.award);
-        return true;
-      });
-      const tags = unique.map(a => `<span class="award-tag">${a.display}</span>`).join('');
-      return `<div class="award-season-row"><span class="award-season">${season}</span><div class="award-tags">${tags}</div></div>`;
-    }).join('');
-  } else {
-    awardsHtml = '<span style="color:var(--text-dim);padding:16px 20px;display:block;">暂无荣誉记录</span>';
-  }
-
-  const html = `
-    <div class="player-profile active">
-      <div class="player-meta-card">
-        <div class="player-avatar">${initials}</div>
-        <div class="player-info">
-          <div class="player-name">${meta.name_en || 'N/A'}</div>
-          <div class="player-name-cn">${nameCn}</div>
-          <div class="player-details">
-            ${meta.position ? `<div class="player-detail">位置: <span>${meta.position.split(',')[0]}</span></div>` : ''}
-            ${meta.body ? `<div class="player-detail">${meta.body}</div>` : ''}
-            ${meta.birth ? `<div class="player-detail">生日: <span>${meta.birth}</span></div>` : ''}
-            ${meta.experience ? `<div class="player-detail">球龄: <span>${meta.experience}</span></div>` : ''}
-          </div>
-        </div>
-      </div>
-
-      <div class="stats-section">
-        <div class="stats-section-header">
-          <span class="stats-section-title">生涯场均数据</span>
-          <span class="stats-section-sub">${perGame.length} 个赛季</span>
-        </div>
-        <div class="career-totals-grid">
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.ppg || '-'}</div>
-            <div class="career-total-label">场均得分 PPG</div>
-          </div>
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.rpg || '-'}</div>
-            <div class="career-total-label">场均篮板 RPG</div>
-          </div>
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.apg || '-'}</div>
-            <div class="career-total-label">场均助攻 APG</div>
-          </div>
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.games || '-'}</div>
-            <div class="career-total-label">总出场数 G</div>
-          </div>
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.points || '-'}</div>
-            <div class="career-total-label">生涯总得分 PTS</div>
-          </div>
-          <div class="career-total-item">
-            <div class="career-total-value">${careerTotals.rebounds || '-'}</div>
-            <div class="career-total-label">生涯总篮板 TRB</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="stats-section">
-        <div class="stats-section-header">
-          <span class="stats-section-title">各赛季场均数据</span>
-          <span class="stats-section-sub">常规赛</span>
-        </div>
-        <div style="max-height:400px;overflow-y:auto;">
-          <table class="season-stats-table">
-            <thead>
-              <tr>
-                <th>赛季</th><th>球队</th><th>出场</th><th>先发</th>
-                <th>时间</th><th>得分</th><th>篮板</th><th>助攻</th>
-                <th>投篮%</th><th>三分%</th><th>罚球%</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${perGame.slice().reverse().map(s => `
-                <tr>
-                  <td>${s.season || ''}</td>
-                  <td>${s.Team || ''}</td>
-                  <td>${s.G || ''}</td>
-                  <td>${s.GS || ''}</td>
-                  <td>${s.MP || ''}</td>
-                  <td><strong>${s.PTS || ''}</strong></td>
-                  <td>${s.TRB || ''}</td>
-                  <td>${s.AST || ''}</td>
-                  <td>${s['FG%'] || ''}</td>
-                  <td>${s['3P%'] || ''}</td>
-                  <td>${s['FT%'] || ''}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="stats-section">
-        <div class="stats-section-header">
-          <span class="stats-section-title">荣誉</span>
-        </div>
-        <div class="awards-grid">${awardsHtml}</div>
-      </div>
-    </div>
-  `;
-
-  document.getElementById('playerContent').innerHTML = html;
-}
-
-// ===== LIVE SCORES =====
-let liveGames = [];
-
-async function checkLiveGames() {
-  try {
-    const res = await fetch('/api/live/players');
-    const json = await res.json();
-    liveGames = json.games || [];
-    const hasLive = liveGames.some(g => g.status === 'STATUS_IN_PROGRESS');
-    const liveBtn = document.getElementById('liveBtn');
-    if (liveBtn) {
-      liveBtn.style.display = hasLive ? 'flex' : 'none';
-    }
-  } catch (e) {}
-}
-
-async function showLiveScores() {
-  const content = document.getElementById('content');
-  const statusBar = document.getElementById('statusBar');
-
-  if (!liveGames.length) {
-    await checkLiveGames();
-  }
-
-  if (!liveGames.length) {
-    content.innerHTML = '<div class="empty-state"><div class="empty-icon">🏀</div><div class="empty-title">暂无直播比赛</div></div>';
-    return;
-  }
-
-  statusBar.style.display = 'flex';
-  setStatus('live', 'Live Scores', `${liveGames.length} games`);
-
-  let html = '<div class="live-scores-section active">';
-
-  for (const game of liveGames) {
-    const isLive = game.status === 'STATUS_IN_PROGRESS';
-    const period = game.period || 0;
-    const clock = game.clock || '';
-    const periodNames = ['', '1st', '2nd', '3rd', '4th', 'OT', '2OT', '3OT'];
-    const periodStr = period <= 4 ? periodNames[period] : `OT${period - 4}`;
-    const timeStr = isLive ? `${periodStr} ${clock}` : 'Final';
-
-    const homeLeading = parseInt(game.home_score) > parseInt(game.away_score);
-    const awayLeading = parseInt(game.away_score) > parseInt(game.home_score);
-
-    const hasPlayers = game.players && game.players.length > 0;
-
-    html += `
-    <div class="live-game-card">
-      <div class="live-game-header">
-        <div class="live-game-status">
-          ${isLive ? '<span class="live-dot"></span> LIVE' : '&#10004; FINAL'}
-        </div>
-        <div style="color:var(--text-dim);font-size:13px;">${timeStr}</div>
-      </div>
-      <div class="live-game-teams">
-        <div class="live-team-row">
-          <div class="live-team-name">
-            <span class="cn">${game.away.cn}</span>
-            <span class="en">${game.away.en}</span>
-          </div>
-          <div class="live-score ${awayLeading ? 'leading' : ''}">${game.away_score}</div>
-        </div>
-        <div class="live-team-row">
-          <div class="live-team-name">
-            <span class="cn">${game.home.cn}</span>
-            <span class="en">${game.home.en}</span>
-          </div>
-          <div class="live-score ${homeLeading ? 'leading' : ''}">${game.home_score}</div>
-        </div>
-      </div>`;
-
-    // Show player stats if available
-    if (hasPlayers) {
-      const awayAbbr = game.away ? game.away.abbr : '';
-      const homeAbbr = game.home ? game.home.abbr : '';
-      const awayPlayers = game.players.filter(p => p.team_abbr === awayAbbr && p.played);
-      const homePlayers = game.players.filter(p => p.team_abbr === homeAbbr && p.played);
-
-      // Sort by points descending
-      const sortByPts = (a, b) => {
-        const ptsA = parseInt(a.pts) || 0;
-        const ptsB = parseInt(b.pts) || 0;
-        return ptsB - ptsA;
-      };
-      awayPlayers.sort(sortByPts);
-      homePlayers.sort(sortByPts);
-
-      html += `<div class="live-game-stats">
-        <div class="live-team-stats">
-          <div class="live-team-stats-title">${game.away.cn}</div>
-          <table class="live-player-table">
-            <thead><tr><th>球员</th><th>时间</th><th>得分</th><th>篮板</th><th>助攻</th></tr></thead>
-            <tbody>`;
-      for (const p of awayPlayers.slice(0, 5)) {
-        html += `<tr>
-          <td class="player-name-cell clickable" onclick="goToPlayer('${(p.name_en || p.name_cn).replace(/'/g, "\\'")}')">${p.name_cn || p.name_en}</td>
-          <td>${p.mp || '-'}</td>
-          <td class="pts-cell">${p.pts || '0'}</td>
-          <td>${p.reb || '0'}</td>
-          <td>${p.ast || '0'}</td>
-        </tr>`;
-      }
-      html += `</tbody></table></div>
-        <div class="live-team-stats">
-          <div class="live-team-stats-title">${game.home.cn}</div>
-          <table class="live-player-table">
-            <thead><tr><th>球员</th><th>时间</th><th>得分</th><th>篮板</th><th>助攻</th></tr></thead>
-            <tbody>`;
-      for (const p of homePlayers.slice(0, 5)) {
-        html += `<tr>
-          <td class="player-name-cell clickable" onclick="goToPlayer('${(p.name_en || p.name_cn).replace(/'/g, "\\'")}')">${p.name_cn || p.name_en}</td>
-          <td>${p.mp || '-'}</td>
-          <td class="pts-cell">${p.pts || '0'}</td>
-          <td>${p.reb || '0'}</td>
-          <td>${p.ast || '0'}</td>
-        </tr>`;
-      }
-      html += `</tbody></table></div></div>`;
-    }
-
-    html += `</div>`;
-  }
-
-  html += '</div>';
-  content.innerHTML = html;
-}
-
-// ===== INIT =====
-document.getElementById('dateInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') searchDate();
+document.addEventListener('input',event=>{if(event.target.matches('[data-search]'))searchInput(event.target);});
+document.addEventListener('change',event=>{
+  if(event.target.matches('[data-input="date"]')&&event.target.value){S.date=event.target.value.replaceAll('-','');dateChanged();}
+  if(event.target.id==='seasonSelect'){S.season=Number(event.target.value);$('#sidebarSeason').innerHTML=seasonName(S.season)+' SEASON <span>↗</span>';writeURL();renderPage();}
 });
-
-buildQuickDates();
-
-// Auto-load today on first visit
-(function init() {
-  const t = getTodayStr();
-  document.getElementById('dateInput').value = t;
-  searchDate();
-  loadTranslationDict();
-  checkLiveGames();  // Check for live games on load
-})();
+document.addEventListener('click',event=>{
+  const el=event.target.closest('[data-action]');if(!el){if(!event.target.closest('.search-field'))document.querySelectorAll('.search-results').forEach(x=>x.hidden=true);if(event.target.closest('a[href^="#"]'))$('#gameDialog').close();return;}
+  const {action,value,id,kind,slot}=el.dataset;
+  if(action==='refresh'){if(S.config)renderPage();else boot();}else if(action==='date-prev')stepOverviewScores(-1);else if(action==='date-next')stepOverviewScores(1);
+  else if(action==='overview-retry')updateOverviewGames();
+  else if(action==='today'){S.date=S.config.date;writeURL();renderPage();}
+  else if(action==='game')openGame(id);else if(action==='game-refresh')refreshGameDialog();else if(action==='close-dialog')$('#gameDialog').close();
+  else if(action==='save')save(kind,id);
+  else if(action==='metric'){S.metric=value;renderPage();}
+  else if(action==='conference'){S.conference=Number(value);renderPage();}
+  else if(action==='game-filter'){S.gameFilter=value;document.querySelectorAll('[data-action="game-filter"]').forEach(b=>b.classList.toggle('active',b===el));renderGames();}
+  else if(action==='standing-sort')renderStandings(value);
+  else if(action==='player-type'){S.playerType=value;renderPage();}
+  else if(action==='chart'){S.chart=value;$('#careerChart').innerHTML=lineChart(S.data);document.querySelectorAll('[data-action="chart"]').forEach(b=>b.classList.toggle('active',b===el));}
+  else if(action==='compare-player'){S.compareIds=[id,S.compareIds.find(x=>x!==id)||'3975'];location.hash='compare/'+S.compareIds.join('/');}
+  else if(action==='compare-mode'){S.compareMode=value;renderCompare();}
+  else if(action==='search-select'){if(slot==='player'){S.playerType='regular';location.hash='player/'+id;}else{S.compareIds[Number(slot)]=id;const target='#compare/'+S.compareIds.join('/');if(location.hash===target)renderPage();else location.hash=target;}}
+  else if(action==='export')exportCSV(S.exportRows,S.exportName);
+  else if(action==='export-box'){const group=S.dialogGame?.boxscore.find(x=>x.team.id===id);if(group)exportCSV(group.players.map(p=>({球员:p.name,首发:p.starter,未出场:p.dnp,...p.stats})),'boxscore-'+S.dialogGame.id+'-'+id);}
+});
+$('#gameDialog').addEventListener('close',()=>{if(!$('#gameDialog').open)stopGameDialogRefresh();});
+$('#gameDialog').addEventListener('click',event=>{if(event.target===$('#gameDialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.target.close();}});
+document.addEventListener('keydown',event=>{
+  if(event.key==='/'&&!event.target.matches('input,textarea,select')){const input=$('[data-search]');if(input){event.preventDefault();input.focus();}}
+  if(event.key==='Escape')document.querySelectorAll('.search-results').forEach(x=>x.hidden=true);
+  if(event.key==='Enter'&&event.target.matches('[data-search]')){const first=$('.search-result[data-id]',event.target.parentElement);if(first)first.click();}
+});
+window.addEventListener('hashchange',()=>{if($('#gameDialog').open)$('#gameDialog').close();window.scrollTo(0,0);renderPage();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGameDialogRefresh();else if($('#gameDialog').open&&S.dialogGame?.state!=='post')refreshGameDialog();clearTimeout(refreshTimer);if(!document.hidden&&S.route==='overview'&&$('#overviewScores'))updateOverviewGames(true);else if(!document.hidden&&S.route==='games')renderPage(true);});
+async function boot(){
+  document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));updateSavedCount();
+  try{
+    const config=await api('/api/config');S.config=config.data;const query=new URLSearchParams(location.search);
+    S.season=/^\d{4}$/.test(query.get('season') || '')&&Number(query.get('season'))<=S.config.season&&Number(query.get('season'))>=1947?Number(query.get('season')):S.config.season;
+    const date=query.get('date');S.date=/^\d{8}$/.test(date || '')&&!isNaN(Date.parse(dateISO(date)))?date:S.config.date;
+    $('#seasonSelect').innerHTML=Array.from({length:S.config.season-2009},(_,i)=>S.config.season-i).map(y=>`<option value="${y}" ${y===S.season?'selected':''}>${seasonName(y)}</option>`).join('');
+    $('#sidebarSeason').innerHTML=seasonName(S.season)+' SEASON <span>↗</span>';
+    try{S.teams=(await api('/api/teams')).data;}catch{notice('球队列表暂不可用，其他功能仍可使用。');}
+    await renderPage();
+  }catch(error){$('#view').innerHTML=retry(error);}
+}
+boot();

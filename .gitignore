@@ -58,7 +58,6 @@ env/
 
 # Node
 node_modules/
-package-lock.json
 
 # Data directories (runtime data)
 data/player_cache/
@@ -77,3 +76,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local migration snapshots, test evidence and API cache
+.work/
+data/*.sqlite3*
+.venv/
+test-results/
+playwright-report/

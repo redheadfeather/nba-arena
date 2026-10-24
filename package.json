@@ -1,16 +1,1 @@
-{
-  "name": "nba-job-review",
-  "version": "1.0.0",
-  "description": "NBA player stats and game data viewer with career stats, live scores, and player comparison",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "playwright": "^1.58.2"
-  }
-}
+{"name":"nba-arena","version":"2.0.0","private":true,"description":"NBA analytics powered by structured JSON APIs","license":"MIT","scripts":{"test:e2e":"playwright test","test:unit":"python -m unittest discover -s tests -p test_*.py"},"devDependencies":{"@playwright/test":"1.58.2"}}
